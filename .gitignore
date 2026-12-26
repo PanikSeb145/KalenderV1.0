@@ -1,0 +1,42 @@
+# Build- und Testartefakte (Builds laufen lokal in Downloads, nie im Repo)
+build/
+dist/
+out/
+*.class
+*.dex
+*.log
+
+# Android
+app/build/
+*.apk.tmp
+local.properties
+
+# Admin (.NET)
+admin/bin/
+admin/obj/
+*.user
+*.suo
+.vs/
+
+# Node (nur fuer UI-/QR-Tests)
+node_modules/
+package-lock.json
+npm-debug.log*
+
+# Secrets / lokale Konfiguration
+.env
+.env.*
+*.local.json
+secrets/
+admin-store.json
+*.corrupt
+*.bak
+*.tmp
+
+# Persoenliche Testdaten / Backups
+test-output/
+screenshots-tmp/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
