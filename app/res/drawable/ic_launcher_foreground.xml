@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Kalenderblatt -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M36,30 h36 a8,8 0 0 1 8,8 v34 a8,8 0 0 1 -8,8 h-36 a8,8 0 0 1 -8,-8 v-34 a8,8 0 0 1 8,-8 z" />
+    <!-- Kopfbereich -->
+    <path
+        android:fillColor="#E4E9FF"
+        android:pathData="M36,30 h36 a8,8 0 0 1 8,8 v5 h-52 v-5 a8,8 0 0 1 8,-8 z" />
+    <!-- Aufhaenger -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M41,22 h4 v14 h-4 z M63,22 h4 v14 h-4 z" />
+    <!-- Punkte -->
+    <path
+        android:fillColor="#FF7A59"
+        android:pathData="M41,57 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" />
+    <path
+        android:fillColor="#FFB020"
+        android:pathData="M55,57 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" />
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M69,57 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" />
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M41,71 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" />
+    <path
+        android:fillColor="#A855F7"
+        android:pathData="M55,71 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" />
+    <path
+        android:fillColor="#EC4899"
+        android:pathData="M69,71 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" />
+</vector>
