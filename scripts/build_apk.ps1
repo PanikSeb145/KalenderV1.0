@@ -17,7 +17,9 @@ param(
     [string]$OutFile = '',
     [string]$Keystore = '',
     [string]$StorePass = 'android',
-    [string]$KeyAlias = 'kalender'
+    [string]$KeyAlias = 'kalender',
+    [int]$VersionCode = 2,
+    [string]$VersionName = '1.0.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -79,16 +81,20 @@ function Invoke-Native {
 # 1) Ressourcen kompilieren
 Invoke-Native 'aapt2 compile' { & $aapt2 compile --dir (Join-Path $repo 'app\res') -o (Join-Path $WorkDir 'res.zip') }
 
-# 2) Manifest + Ressourcen + Assets linken (erzeugt Basis-APK und R.java)
+# 2) Manifest + Ressourcen linken (erzeugt Basis-APK und R.java).
+#    Die Web-Assets (app\assets) werden absichtlich NICHT hierueber mit "aapt2 link -A" eingebunden:
+#    aapt2 schreibt die ZIP-Eintraege unter Windows mit Backslash ("assets/www\index.html").
+#    Android auf dem Geraet behandelt den Backslash als Teil des Dateinamens, dadurch waere
+#    file:///android_asset/www/index.html nicht auffindbar (WebView zeigt eine Fehlerseite).
+#    Deshalb werden die Assets in Schritt 5 mit expliziten "/"-Trennern hinzugefuegt.
 Invoke-Native 'aapt2 link' {
     & $aapt2 link -o (Join-Path $WorkDir 'base.apk') `
         -I $androidJar `
         --manifest (Join-Path $repo 'app\AndroidManifest.xml') `
         -R (Join-Path $WorkDir 'res.zip') `
         --java $genDir `
-        -A (Join-Path $repo 'app\assets') `
         --min-sdk-version 26 --target-sdk-version 35 `
-        --version-code 1 --version-name 1.0.0 `
+        --version-code $VersionCode --version-name $VersionName `
         --auto-add-overlay
 }
 
@@ -107,17 +113,40 @@ Invoke-Native 'jar (Klassen archivieren)' { & jar cf (Join-Path $WorkDir 'classe
 Invoke-Native 'd8' { & $d8 --release --min-api 26 --lib $androidJar --output $dexDir (Join-Path $WorkDir 'classes.jar') }
 if (-not (Test-Path (Join-Path $dexDir 'classes.dex'))) { throw 'd8 hat keine classes.dex erzeugt.' }
 
-# 5) classes.dex in die Basis-APK aufnehmen
+# 5) classes.dex und die Web-Assets (app\assets -> assets/...) in die Basis-APK aufnehmen.
+#    Die Eintragsnamen werden hier explizit mit "/" zusammengesetzt (nicht mit Join-Path).
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [System.IO.Compression.ZipFile]::Open((Join-Path $WorkDir 'base.apk'), [System.IO.Compression.ZipArchiveMode]::Update)
+$baseApk = Join-Path $WorkDir 'base.apk'
+$assetsRoot = (Resolve-Path (Join-Path $repo 'app\assets')).Path.TrimEnd('\')
+$zip = [System.IO.Compression.ZipFile]::Open($baseApk, [System.IO.Compression.ZipArchiveMode]::Update)
 try {
     $entry = $zip.GetEntry('classes.dex')
     if ($entry) { $entry.Delete() }
     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $dexDir 'classes.dex'), 'classes.dex', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+
+    $assetCount = 0
+    foreach ($f in (Get-ChildItem $assetsRoot -Recurse -File | Sort-Object FullName)) {
+        $rel = $f.FullName.Substring($assetsRoot.Length + 1).Replace('\', '/')
+        $name = 'assets/' + $rel
+        $old = $zip.GetEntry($name)
+        if ($old) { $old.Delete() }
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $f.FullName, $name, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        $assetCount++
+    }
 } finally {
     $zip.Dispose()
 }
+
+# 5b) Kontrolle: keine Backslash-Pfade, Pflicht-Eintraege vorhanden (verhindert den Asset-Fehler von Build 1)
+$zipCheck = [System.IO.Compression.ZipFile]::OpenRead($baseApk)
+try { $names = @($zipCheck.Entries | ForEach-Object { $_.FullName }) } finally { $zipCheck.Dispose() }
+$bad = @($names | Where-Object { $_ -like '*\*' })
+if ($bad.Count -gt 0) { throw "APK enthaelt ZIP-Eintraege mit Backslash: $($bad -join ', ')" }
+foreach ($req in @('AndroidManifest.xml', 'resources.arsc', 'classes.dex', 'assets/www/index.html', 'assets/www/css/app.css', 'assets/www/js/app.js', 'assets/www/js/bridge.js')) {
+    if ($names -notcontains $req) { throw "APK-Eintrag fehlt: $req" }
+}
+Write-Host "Assets eingebunden: $assetCount Dateien unter assets/ (Pfade mit '/')"
 
 # 6) Ausrichten und signieren
 Invoke-Native 'zipalign' { & $zipalign -f -p 4 (Join-Path $WorkDir 'base.apk') (Join-Path $WorkDir 'aligned.apk') }

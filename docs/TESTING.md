@@ -31,7 +31,7 @@ Alle Builds, Datenbanken, Screenshots und Protokolle entstehen in einem lokalen 
 | T6 | `tests/admin/interop.js` | Kontodatei aus der Admin-EXE → Import in Java-Backend (`DesktopServer`) → Anmeldung per Benutzername/E-Mail | **8 / 8 bestanden** | [`evidence/admin-interop.log`](evidence/admin-interop.log) |
 | T7 | `tests/admin/gui-smoke.ps1 -Fresh` | Echte `KalenderAdmin.exe`: Ersteinrichtung → Konten (leer) → Konto anlegen → Passwort zurücksetzen → QR-Code → Aktivität → Abmelden → falsche/richtige Anmeldung | **19 / 19 bestanden** | [`evidence/admin-gui-smoke-fresh.log`](evidence/admin-gui-smoke-fresh.log) |
 | T8 | `tests/admin/gui-smoke.ps1` (gefüllter Store) | Echte `KalenderAdmin.exe` mit 7 Konten, Nutzungsdaten und Protokoll: Anmeldung, Seiten, Dialoge, Screenshots | **6 / 6 bestanden** | [`evidence/admin-gui-smoke-seeded.log`](evidence/admin-gui-smoke-seeded.log) |
-| T9 | APK-Statikprüfung | `aapt2 dump badging`, `apksigner verify --verbose --print-certs` | bestanden (Signatur v2/v3 gültig) | [`evidence/apk-badging.txt`](evidence/apk-badging.txt), [`evidence/apk-signature.txt`](evidence/apk-signature.txt) |
+| T9 | APK-Statikprüfung | `aapt2 dump badging`, `apksigner verify --verbose --print-certs`, ZIP-Inhaltsprüfung (Asset-Pfade, Inhalte) | bestanden (Version 2, Signatur v2/v3 gültig, 10 Assets mit `/`-Pfaden) | [`evidence/apk-badging.txt`](evidence/apk-badging.txt), [`evidence/apk-signature.txt`](evidence/apk-signature.txt), [`evidence/apk-contents.txt`](evidence/apk-contents.txt) |
 | T10 | `tests/ui/screenshots.js` | Demo-Daten per RPC + 12 App-Screenshots (hell/dunkel) | **12 Screenshots**, 0 JS-Fehler | [`evidence/ui-screenshots.log`](evidence/ui-screenshots.log) |
 
 Gesamt: **273 bestandene Prüfungen, 0 Fehlschläge** (App/Backend: 136 + 55 + 7 = 198; Admin: 38 + 4 + 8 + 19 + 6 = 75). Hinzu kommen 12 App-Screenshots (T10) und 9 Admin-Screenshots aus dem GUI-Smoke-Test, die ohne JavaScript-Fehler erzeugt wurden.
@@ -41,6 +41,7 @@ Gesamt: **273 bestandene Prüfungen, 0 Fehlschläge** (App/Backend: 136 + 55 + 7
 - **QR-Encoder:** Reed-Solomon-Restberechnung in `QrCode.cs` war zunächst falsch (falsche Reihenfolge von Multiplikation und XOR) → alle QR-PNGs waren mit jsQR nicht dekodierbar. Nach der Korrektur: 4/4 dekodierbar. Außerdem erwartete der SelfTest anfangs die falsche QR-Version für die 85-Byte-Standard-URL (Version 8 statt korrekt Version 6); Erwartung und Kapazitätsgrenzen wurden an die Spezifikation angepasst.
 - **Admin-Konsole unter 150 % DPI:** Mit `AutoScaleMode.Dpi` wurden Schriften größer, aber Bedienelemente nicht mit skaliert (Text abgeschnitten). Umgestellt auf manuelle Skalierung (`AutoScaleMode.None` + `Ui.Scale`/`Ui.S` + `Control.Scale` in `OnLoad`, Fensteranpassung an den Arbeitsbereich). Bei 144 DPI per Screenshot und GUI-Smoke-Test verifiziert.
 - **Admin-Übersicht:** Nutzungstabelle hatte horizontales Scrollen bzw. abgeschnittene Datumsspalte; Spaltenbreiten angepasst. `&` in Labels wurde als Mnemonic verschluckt (`UseMnemonic=false` gesetzt).
+- **APK-Asset-Pfade (auf einem echten Gerät gefunden – Build 1 → Build 2):** `aapt2 link -A app\assets` schreibt die ZIP-Einträge unter Windows mit Backslash (`assets/www\index.html`). Auf dem Android-Gerät ist der Backslash Teil des Dateinamens, `file:///android_asset/www/index.html` existiert dort nicht → die WebView zeigte statt der App eine Fehlerseite („Seite nicht verfügbar“). Die automatisierten Tests hatten das nicht erkannt, weil sie die Oberfläche über den Desktop-Server (`http://127.0.0.1`) laden und die APK nur per `aapt2 dump badging`/`apksigner` geprüft wurde. **Fix:** `scripts/build_apk.ps1` bindet die Assets selbst mit expliziten `/`-Trennern ein, prüft das Ergebnis (keine Backslash-Einträge, Pflicht-Einträge vorhanden) und setzt `versionCode 2` (gleicher Signaturschlüssel). Verifiziert per ZIP-Inhaltsprüfung und SHA-256-Vergleich aller 10 Asset-Dateien mit `app/assets` (`evidence/apk-contents.txt`). Die On-Device-Prüfung (M1–M10) steht nach wie vor aus.
 
 ## 3. Abgleich mit den geforderten Testfällen
 
@@ -164,7 +165,7 @@ Hinweis: Das Skript enthält Debug-Ausgaben nur bei gesetztem `KALENDER_GUI_DEBU
 ### 4.8 APK-Prüfung (T9)
 
 ```
-package: name='de.kalender.v1' versionCode='1' versionName='1.0.0' compileSdkVersion='35'
+package: name='de.kalender.v1' versionCode='2' versionName='1.0.0' compileSdkVersion='35'
 minSdkVersion:'26'
 targetSdkVersion:'35'
 uses-permission: POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED,
@@ -176,7 +177,7 @@ Verified using v2 scheme (APK Signature Scheme v2): true
 Verified using v3 scheme (APK Signature Scheme v3): true
 ```
 
-Die APK enthält **keine** `INTERNET`-Berechtigung. SHA-256: `412301b357c0aa21c6f09d8a41ddd5c606a21d65a7822e99f1e6b341921de647` (107.828 Bytes).
+Die APK enthält **keine** `INTERNET`-Berechtigung. SHA-256: `7b91ec3f859952b3eb9335d6eb232db11b6c8fc61dcda0b3d37563ff749bfd7f` (107.828 Bytes, Build 2). Alle ZIP-Einträge der Web-Assets verwenden `/` als Pfadtrenner (`assets/www/index.html`, `assets/www/js/app.js`, …); die Liste steht in [`evidence/apk-contents.txt`](evidence/apk-contents.txt), die Asset-Inhalte stimmen per SHA-256 mit `app/assets` überein.
 
 ## 5. Reproduktion der Tests
 
@@ -254,7 +255,7 @@ Zusätzlich wurden die Admin-Screenshots (T8) und die App-Screenshots (T10) gesi
 
 ## 7. Bekannte Testlücken und Einschränkungen
 
-- **Kein On-Device-Test der APK:** WebView-Wrapper, Berechtigungsdialoge, `AlarmManager`/Benachrichtigungen, BootReceiver und Datei-Auswahl (`ACTION_OPEN_DOCUMENT`/`ACTION_CREATE_DOCUMENT`) sind nicht auf einem Android-Gerät ausgeführt worden. Sie sind implementiert und Teil des erfolgreichen APK-Builds, aber nicht durch automatisierte Gerätetests abgedeckt.
+- **Kein vollständiger On-Device-Test der APK:** Ein erster Gerätetest von Build 1 deckte einen Asset-Pfadfehler auf (Backslash-Trenner, siehe Abschnitt „Gefundene und behobene Fehler“); Build 2 (versionCode 2) behebt ihn und wurde per ZIP- und Inhaltsprüfung verifiziert. Die übrigen gerätespezifischen Pfade – WebView-Wrapper, Berechtigungsdialoge, `AlarmManager`/Benachrichtigungen, BootReceiver und Datei-Auswahl (`ACTION_OPEN_DOCUMENT`/`ACTION_CREATE_DOCUMENT`) – sind implementiert und Teil des erfolgreichen APK-Builds, aber noch nicht auf einem Android-Gerät ausgeführt worden (Checkliste M1–M10 in Abschnitt 6).
 - **Offline-Betrieb:** Die Tests laufen gegen `127.0.0.1` (lokaler DesktopServer). Dass die App ohne Netzwerk funktioniert, ist über die fehlende `INTERNET`-Berechtigung im APK-Manifest und die ausschließlich lokalen Assets belegt, nicht durch einen Flugmodus-Test auf einem Gerät.
 - **Plattform:** Die UI-Tests nutzen Microsoft Edge (Chromium) als WebView-Proxy. Abweichungen zwischen Edge und der System-WebView auf Android (z. B. ältere WebView-Versionen) sind möglich, aber unwahrscheinlich, da nur Standard-HTML/CSS/JS ohne experimentelle APIs verwendet wird.
 - **Admin-GUI-Smoke** ist ein Funktionstest über Win32-Nachrichten; er prüft nicht das visuelle Erscheinungsbild im Detail (dafür die Screenshots) und keine Barrierefreiheits-API (UIA lieferte für die WinForms-Fenster in der Testumgebung keine Steuerelementmuster).

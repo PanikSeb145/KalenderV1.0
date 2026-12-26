@@ -175,12 +175,14 @@ Eigene Implementierung ohne Fremdbibliothek:
 **APK (`scripts/build_apk.ps1`)** – ohne Gradle:
 
 1. `aapt2 compile` der Ressourcen → `res.zip`
-2. `aapt2 link` gegen `platforms/android-35/android.jar` mit `-A app/assets/www`, `--java` (erzeugt `R.java`), `--manifest`, `--min-sdk-version 26`, `--target-sdk-version 35`, `-o` Basis-APK
+2. `aapt2 link` gegen `platforms/android-35/android.jar` mit `--java` (erzeugt `R.java`), `--manifest`, `--min-sdk-version 26`, `--target-sdk-version 35`, `-o` Basis-APK (ohne `-A`, siehe Hinweis unten)
 3. `javac` über `core/src`, `app/src` und generiertes `R.java` gegen `android.jar`
 4. `d8` → `classes.dex`
-5. `classes.dex` + Assets in das APK (ZIP), `zipalign -f 4`, `apksigner sign` (v1+v2; Keystore im Arbeitsordner, nicht im Repository)
+5. `classes.dex` + `app/assets/**` als `assets/...` mit expliziten `/`-Trennern in das APK (ZIP), danach Kontrolle auf Backslash-freie Einträge; `zipalign -f 4`, `apksigner sign` (v1+v2; Keystore im Arbeitsordner, nicht im Repository)
 
-Ergebnis: `KalenderV1.0.apk` (107.828 Bytes, Paket `de.kalender.v1`, versionCode 1, versionName 1.0.0).
+Ergebnis: `KalenderV1.0.apk` (107.828 Bytes, Paket `de.kalender.v1`, versionCode 2, versionName 1.0.0).
+
+**Wichtig zu den Assets:** `aapt2 link -A` schreibt die Asset-Einträge unter Windows mit Backslash als Trenner (`assets/www\index.html`). Android behandelt den Backslash als Teil des Dateinamens, wodurch `file:///android_asset/www/index.html` auf dem Gerät nicht gefunden wird (Build 1 zeigte deshalb eine WebView-Fehlerseite). Der Build bindet die Assets daher selbst mit expliziten `/`-Trennern ein (`assets/www/index.html`, `assets/www/js/app.js`, …) und prüft anschließend, dass kein ZIP-Eintrag einen Backslash enthält und alle Pflicht-Einträge vorhanden sind. `versionCode 2` kennzeichnet diesen korrigierten Build; die Signatur verwendet denselben Schlüssel wie Build 1.
 
 **Admin-EXE (`scripts/build_admin.ps1`):** `csc.exe /target:winexe /codepage:65001 /optimize+ /win32manifest:admin\app.manifest /reference:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll` über alle `admin/*.cs` (C# 5, damit das mit Windows gelieferte .NET-Framework-4.x-`csc.exe` genügt). Optional wird `admin/app.ico` eingebunden, falls vorhanden.
 

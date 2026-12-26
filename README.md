@@ -17,7 +17,7 @@ Die App speichert alle Daten lokal in SQLite, trennt die Daten pro Konto und ben
 
 | Datei | SHA-256 |
 |---|---|
-| [KalenderV1.0.apk](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.0.0/KalenderV1.0.apk) | `412301b357c0aa21c6f09d8a41ddd5c606a21d65a7822e99f1e6b341921de647` |
+| [KalenderV1.0.apk](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.0.0/KalenderV1.0.apk) | `7b91ec3f859952b3eb9335d6eb232db11b6c8fc61dcda0b3d37563ff749bfd7f` |
 | [KalenderAdmin.exe](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.0.0/KalenderAdmin.exe) | `5a7c78d3f38011535a4fec96d64a33251e166ea0f8219efd94f54daf97d1d2c9` |
 | [SHA256SUMS.txt](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.0.0/SHA256SUMS.txt) | – |
 
@@ -262,13 +262,13 @@ Alle automatisierten Tests laufen gegen den echten Fachcode (Java-Backend, WebVi
 | Interoperabilität Admin-Kontodatei → Java-Backend (Import + Login) | `tests/admin/interop.js` | **8 / 8 bestanden** |
 | Admin-GUI-Smoke-Test (echte EXE, Ersteinrichtung → Konten → QR → Abmelden/Anmelden) | `tests/admin/gui-smoke.ps1` (Win32) | **19 / 19** (frischer Store) + **6 / 6** (gefüllter Store) |
 
-**Nicht auf einem echten Android-Gerät/Emulator getestet:** In der Build-Umgebung standen weder Gerät noch Emulator zur Verfügung. Die APK wurde gebaut, signiert und statisch geprüft (`aapt2 dump badging`, `apksigner verify`); die WebView-Oberfläche und das Java-Backend wurden über den Desktop-Server bzw. die JVM-Tests vollständig automatisiert getestet. Native Android-Pfade (WebView-Wrapper, Berechtigungsdialog, AlarmManager, BootReceiver) sind implementiert, aber nur durch Code-Review und Build geprüft.
+**On-Device-Test:** In der Build-Umgebung standen weder Gerät noch Emulator zur Verfügung. Die APK wurde gebaut, signiert und statisch geprüft (`aapt2 dump badging`, `apksigner verify`, ZIP-Inhaltsprüfung); die WebView-Oberfläche und das Java-Backend wurden über den Desktop-Server bzw. die JVM-Tests vollständig automatisiert getestet. Ein erster Test von Build 1 auf einem echten Handy deckte einen Fehler auf: `aapt2` hatte die Web-Assets mit Backslash-Pfaden eingepackt, sodass die WebView eine Fehlerseite zeigte. **Build 2 (versionCode 2)** behebt das (Assets mit `/`-Pfaden, im Build geprüft) – siehe [`docs/TESTING.md`](docs/TESTING.md). Die übrigen nativen Pfade (Berechtigungsdialog, AlarmManager, BootReceiver, Datei-Auswahl) sind implementiert, aber noch nicht auf einem Gerät ausgeführt (Checkliste M1–M10 in `docs/TESTING.md`).
 
 ---
 
 ## Bekannte Einschränkungen
 
-- **Kein On-Device-Test der APK** (siehe oben); das Verhalten von Erinnerungen/Benachrichtigungen auf Herstellern mit aggressivem Energiemanagement (z. B. Xiaomi, Huawei) kann abweichen.
+- **On-Device-Tests noch nicht abgeschlossen:** Build 1 zeigte auf einem echten Handy wegen falscher Asset-Pfade (Backslash statt `/`) eine Fehlerseite; Build 2 (versionCode 2) behebt das und ist statisch verifiziert. Noch nicht auf einem Gerät geprüft sind WebView-Wrapper, Berechtigungsdialoge, Erinnerungen/Benachrichtigungen (inkl. Hersteller mit aggressivem Energiemanagement), BootReceiver und Datei-Auswahl.
 - **Keine Synchronisation zwischen Geräten:** Die App ist bewusst offline; Datenübertragung erfolgt über Backup-Dateien.
 - **Konten werden nicht automatisch aktualisiert:** Passwort-Reset oder Deaktivierung wirken erst nach erneutem Export der Kontodatei und Import in der App.
 - **CSV-Export:** Klartext-Passwörter erscheinen nur für in der laufenden Admin-Sitzung erzeugte Passwörter; ältere Passwörter sind nur als Hash exportierbar (nicht umkehrbar).
