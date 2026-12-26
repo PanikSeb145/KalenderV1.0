@@ -1,0 +1,43 @@
+{
+  "format": "kalender-accounts",
+  "version": 1,
+  "exportedAt": "2026-12-20T09:00:00Z",
+  "accounts": [
+    {
+      "username": "anna",
+      "displayName": "Anna Muster",
+      "email": "anna@example.de",
+      "role": "user",
+      "status": "active",
+      "passwordHash": "pbkdf2-sha256$210000$OALdh/u22tdDAtq8M9yEew==$eW8r0SEdzNQ1pW/ibHyRvQ1L6fu3sP7F4Gp1kHEnUgs=",
+      "createdAt": "2026-12-20T09:00:00Z"
+    },
+    {
+      "username": "bernd",
+      "displayName": "Bernd Becker",
+      "email": "bernd@example.de",
+      "role": "user",
+      "status": "active",
+      "passwordHash": "pbkdf2-sha256$210000$gXMCh4jH0/6tRVT5qpKrXA==$HEkthX0L6MJP6DBPKYjp/4apakO41bizKu5V6jOchB0=",
+      "createdAt": "2026-12-20T09:00:00Z"
+    },
+    {
+      "username": "carla",
+      "displayName": "Carla Conti",
+      "email": "carla@example.de",
+      "role": "user",
+      "status": "disabled",
+      "passwordHash": "pbkdf2-sha256$210000$exQ6E/LpG+dUwhZX+PlbeA==$CGNNMc6opAapLgUh1zFni8Re0Q5YOG32gG7wM2O6mH4=",
+      "createdAt": "2026-12-20T09:00:00Z"
+    },
+    {
+      "username": "admin",
+      "displayName": "Sebastian Administrator",
+      "email": "admin@example.de",
+      "role": "admin",
+      "status": "active",
+      "passwordHash": "pbkdf2-sha256$210000$a7XQijWvp6GQWyy85w65cA==$AKLzxRJVlHr1h4oU4f68TrpIcm+CuEHjsPxjP28+6SU=",
+      "createdAt": "2026-12-20T09:00:00Z"
+    }
+  ]
+}
