@@ -6,6 +6,9 @@ out/
 *.dex
 *.log
 
+# Nachweisprotokolle der Testlaeufe sind absichtlich versioniert
+!docs/evidence/*.log
+
 # Android
 app/build/
 *.apk.tmp

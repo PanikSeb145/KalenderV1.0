@@ -1,0 +1,198 @@
+{
+  "ok": true,
+  "passed": 38,
+  "failed": 0,
+  "timestamp": "2026-12-26T00:23:31Z",
+  "checks": [
+    {
+      "name": "pbkdf2-testvektor",
+      "ok": true,
+      "detail": "1000 Iterationen, Salt 0123456789abcdef -> L/s2fJsuq01TTTDHY8/8ABFF0MESY28YGHY83VntQDQ="
+    },
+    {
+      "name": "hash-format",
+      "ok": true,
+      "detail": "pbkdf2-sha256$210000$2iIeyjejUrNbIn+a0IVHOQ==$8+9TPYgAylSQP4irDAX/fj3Ki22jilqkU7BJf/cRug8="
+    },
+    {
+      "name": "hash-verifizieren",
+      "ok": true,
+      "detail": "richtig=true, falsch=false"
+    },
+    {
+      "name": "hash-manipuliert",
+      "ok": true,
+      "detail": "manipulierte/ungueltige Hashes werden abgelehnt"
+    },
+    {
+      "name": "passwort-generator",
+      "ok": true,
+      "detail": "40 Passwoerter, je 16 Zeichen, alle Zeichenklassen, alle eindeutig: 40"
+    },
+    {
+      "name": "passwort-generator-laenge",
+      "ok": true,
+      "detail": "Laengen 24 und min. 8"
+    },
+    {
+      "name": "qr-QR-default.png",
+      "ok": true,
+      "detail": "Version 6, 41x41 Module, Maske 2"
+    },
+    {
+      "name": "qr-QR-short.png",
+      "ok": true,
+      "detail": "Version 3, 29x29 Module, Maske 1"
+    },
+    {
+      "name": "qr-QR-long.png",
+      "ok": true,
+      "detail": "Version 9, 53x53 Module, Maske 6"
+    },
+    {
+      "name": "qr-QR-v10.png",
+      "ok": true,
+      "detail": "Version 10, 57x57 Module, Maske 1"
+    },
+    {
+      "name": "qr-standardversion",
+      "ok": true,
+      "detail": "Standard-URL (85 Bytes) -> Version 6"
+    },
+    {
+      "name": "qr-max-213",
+      "ok": true,
+      "detail": "213 Bytes passen (Version 10), 214 Bytes werden abgelehnt"
+    },
+    {
+      "name": "qr-kapazitaetsgrenzen",
+      "ok": true,
+      "detail": "Grenzen v6->v7 (106/107), v7->v8 (122/123), v8->v9 (152/153), v9->v10 (180/181) korrekt"
+    },
+    {
+      "name": "store-neu",
+      "ok": true,
+      "detail": "Leerer Store ohne Admin-Passwort"
+    },
+    {
+      "name": "admin-einrichten",
+      "ok": true,
+      "detail": "Admin-Passwort gehasht gespeichert"
+    },
+    {
+      "name": "admin-passwort-geaendert",
+      "ok": true,
+      "detail": "Falsches/zu kurzes Passwort abgelehnt"
+    },
+    {
+      "name": "store-neu-laden",
+      "ok": true,
+      "detail": "Nach Neuladen verifiziert"
+    },
+    {
+      "name": "konten-erstellen",
+      "ok": true,
+      "detail": "4 Konten, Standard-Anzeigename uebernommen"
+    },
+    {
+      "name": "passwoerter-gehasht",
+      "ok": true,
+      "detail": "Passwoerter nur als PBKDF2-Hash gespeichert"
+    },
+    {
+      "name": "kein-klartext-in-datei",
+      "ok": true,
+      "detail": "admin-store.json enthaelt keines der Klartextpasswoerter"
+    },
+    {
+      "name": "validierung-benutzername",
+      "ok": true,
+      "detail": "Doppelte/ungueltige Benutzernamen abgelehnt"
+    },
+    {
+      "name": "validierung-passwort",
+      "ok": true,
+      "detail": "Zu kurzes Passwort abgelehnt"
+    },
+    {
+      "name": "validierung-email-rolle",
+      "ok": true,
+      "detail": "Ungueltige E-Mail/Rolle abgelehnt"
+    },
+    {
+      "name": "konto-bearbeiten",
+      "ok": true,
+      "detail": "Anzeigename/E-Mail aktualisiert"
+    },
+    {
+      "name": "konto-deaktivieren",
+      "ok": true,
+      "detail": "Status deaktiviert, 3 aktive Konten"
+    },
+    {
+      "name": "konto-aktivieren",
+      "ok": true,
+      "detail": "Status wieder aktiv"
+    },
+    {
+      "name": "passwort-zuruecksetzen",
+      "ok": true,
+      "detail": "Altes Passwort ungueltig, neues gueltig"
+    },
+    {
+      "name": "csv-export",
+      "ok": true,
+      "detail": "5 Zeilen, 10 Spalten, Kopfzeile: benutzername;anzeigename;email;rolle;status;passwort_hash;pa…"
+    },
+    {
+      "name": "csv-kein-klartext-ohne-sitzung",
+      "ok": true,
+      "detail": "Carla (Passwort nicht in dieser Sitzung erzeugt): nur Hash, kein Klartext"
+    },
+    {
+      "name": "csv-quoting",
+      "ok": true,
+      "detail": "Sonderzeichen ; und \" korrekt gequotet"
+    },
+    {
+      "name": "kontodatei-export",
+      "ok": true,
+      "detail": "kalender-accounts v1 mit 4 Konten, Hash fuer anna identisch, kein Klartext"
+    },
+    {
+      "name": "nutzung-import",
+      "ok": true,
+      "detail": "anna: 3 Markierungen, 2 Notizen, 4 Termine (1 ganztags, 3 mit Zeit)"
+    },
+    {
+      "name": "nutzung-import-fehler",
+      "ok": true,
+      "detail": "Falsches Format/Version wird abgelehnt"
+    },
+    {
+      "name": "nutzung-import-unbekannt",
+      "ok": true,
+      "detail": "Backup ohne lokales Konto wird gespeichert (2 Nutzungsdatensaetze)"
+    },
+    {
+      "name": "apk-url-setzen",
+      "ok": true,
+      "detail": "Gueltige URL gespeichert, ungueltige/zu lange abgelehnt"
+    },
+    {
+      "name": "persistenz-neuladen",
+      "ok": true,
+      "detail": "4 Konten, 2 Nutzungsdatensaetze, 13 Protokolleintraege"
+    },
+    {
+      "name": "konto-loeschen",
+      "ok": true,
+      "detail": "Konto und zugehoerige Nutzungsdaten entfernt"
+    },
+    {
+      "name": "protokoll-leeren",
+      "ok": true,
+      "detail": "Protokoll auf 1 Eintrag zurueckgesetzt und gespeichert"
+    }
+  ]
+}
