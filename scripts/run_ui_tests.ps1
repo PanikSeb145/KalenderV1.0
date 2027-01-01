@@ -6,7 +6,7 @@
 #   - npm-Pakete playwright-core, jsqr, pngjs in -NodeModules (z. B. npm install --prefix C:\temp\kv-ui playwright-core jsqr pngjs)
 #
 # Ablauf:
-#   1. e2e.js          (Phase 1, frische Datenbank, 55 Pruefungen)
+#   1. e2e.js          (Phase 1, frische Datenbank, 60 Pruefungen)
 #   2. e2e-restart.js  (Phase 2 nach Server-Neustart auf derselben Datenbank, 7 Pruefungen)
 #   3. screenshots.js  (Demo-Daten + Screenshots, mit -SkipScreenshots ueberspringbar)
 #
@@ -53,7 +53,7 @@ $node = (Get-Command node).Source
 
 function Start-Server([int]$p, [string]$db, [string]$tag) {
     $out = Join-Path $runDir "$tag-out.log"; $err = Join-Path $runDir "$tag-err.log"
-    $proc = Start-Process -FilePath 'java' -ArgumentList @('--enable-native-access=ALL-UNNAMED', '-Dfile.encoding=UTF-8', '-Duser.timezone=Europe/Berlin', '-cp', $cp, 'com.kalender.tools.DesktopServer', [string]$p, $db, $webDir, '1.0.0') -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
+    $proc = Start-Process -FilePath 'java' -ArgumentList @('--enable-native-access=ALL-UNNAMED', '-Dfile.encoding=UTF-8', '-Duser.timezone=Europe/Berlin', '-cp', $cp, 'com.kalender.tools.DesktopServer', [string]$p, $db, $webDir, '1.1.0') -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $ready = $false
     while ($sw.ElapsedMilliseconds -lt 15000) {

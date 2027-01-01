@@ -58,7 +58,7 @@ public final class Backend {
 
     public Backend(SqlDb db, String appVersion) {
         this.db = db;
-        this.appVersion = appVersion == null ? "1.0.0" : appVersion;
+        this.appVersion = appVersion == null ? "1.1.0" : appVersion;
         initSchema();
         restoreSession();
     }
@@ -210,6 +210,7 @@ public final class Backend {
         if ("marking.addMany".equals(action)) return markingAddMany(p);
         if ("marking.update".equals(action)) return markingUpdate(p);
         if ("marking.delete".equals(action)) return markingDelete(p);
+        if ("marking.suggestions".equals(action)) return markingSuggestions();
         if ("note.add".equals(action)) return noteAdd(p);
         if ("note.update".equals(action)) return noteUpdate(p);
         if ("note.delete".equals(action)) return noteDelete(p);
@@ -221,6 +222,7 @@ public final class Backend {
         if ("search".equals(action)) return search(p);
         if ("backup.export".equals(action)) return backupExport();
         if ("backup.import".equals(action)) return backupImport(p);
+        if ("ics.export".equals(action)) return icsExport();
         if ("app.info".equals(action)) return appInfo();
         throw new ApiException("Unbekannte Aktion.");
     }
@@ -497,7 +499,15 @@ public final class Backend {
                 "notes", notes.size(),
                 "markings", markings.size(),
                 "markedDays", markedDays.size());
-        return Json.obj("today", today.toString(), "nextMonth", nextMonth, "upcoming", upcomingJson, "stats", stats);
+
+        String todayStr = today.toString();
+        Map<String, Object> todaySummary = Json.obj(
+                "date", todayStr,
+                "events", queryEvents(todayStr, todayStr),
+                "notes", queryNoteSummaries(todayStr, todayStr),
+                "markings", queryMarkings(todayStr, todayStr));
+
+        return Json.obj("today", todayStr, "nextMonth", nextMonth, "upcoming", upcomingJson, "stats", stats, "todaySummary", todaySummary);
     }
 
     private Object calendarRange(Map<String, Object> p) {
@@ -594,6 +604,50 @@ public final class Backend {
     }
 
     // ------------------------------------------------------------ Markierungen
+
+    private Object markingSuggestions() {
+        requireUser();
+        List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        Set<String> seen = new HashSet<String>();
+
+        // Zuletzt verwendete eigene Markierungen (nach letzter Aktualisierung), strikt pro Konto.
+        List<Map<String, Object>> recent = db.query(
+                "SELECT label, color, MAX(updated_at) AS last_used, COUNT(*) AS cnt "
+                        + "FROM markings WHERE user_id = ? "
+                        + "GROUP BY label, color "
+                        + "ORDER BY last_used DESC, cnt DESC, id DESC LIMIT 12",
+                currentUserId);
+        for (Map<String, Object> row : recent) {
+            String label = trim(nvl(row.get("label")));
+            String color = normalizeColorOrEmpty(nvl(row.get("color")));
+            if (label.isEmpty() || color.isEmpty()) continue;
+            String key = fold(label) + "|" + color;
+            if (!seen.add(key)) continue;
+            out.add(Json.obj("label", label, "color", color));
+            if (out.size() >= 6) break;
+        }
+
+        // Sinnvolle deutsche Standardvorlagen als Ergaenzung.
+        String[][] defaults = new String[][]{
+                {"Urlaub", "#22C55E"},
+                {"Geburtstag", "#EC4899"},
+                {"Feiertag", "#14B8A6"},
+                {"Homeoffice", "#0EA5E9"},
+                {"Wichtig", "#EF4444"},
+                {"Arzttermin", "#F97316"},
+                {"Familie", "#A855F7"},
+                {"Pruefung", "#EAB308"}
+        };
+        for (int i = 0; i < defaults.length && out.size() < 8; i++) {
+            String label = defaults[i][0];
+            String color = defaults[i][1];
+            String key = fold(label) + "|" + color;
+            if (seen.add(key)) {
+                out.add(Json.obj("label", label, "color", color));
+            }
+        }
+        return Json.obj("suggestions", out);
+    }
 
     private Object markingAdd(Map<String, Object> p) {
         requireUser();
@@ -918,45 +972,79 @@ public final class Backend {
         if (q.length() > 80) {
             throw new ApiException("Der Suchbegriff ist zu lang (max. 80 Zeichen).");
         }
-        String needle = q.toLowerCase(Locale.ROOT);
+        String type = trim(text(p, "type")).toLowerCase(Locale.ROOT);
+        if (type.isEmpty()) type = "all";
+        if (!"all".equals(type) && !"events".equals(type) && !"notes".equals(type) && !"markings".equals(type)) {
+            throw new ApiException("Ungueltiger Suchtyp.");
+        }
+        String needle = fold(q);
         List<Map<String, Object>> events = new ArrayList<Map<String, Object>>();
-        for (Map<String, Object> row : db.query("SELECT * FROM events WHERE user_id = ? ORDER BY date DESC, all_day DESC, start_time ASC, id DESC", currentUserId)) {
-            String title = nvl(row.get("title"));
-            String note = nvl(row.get("note"));
-            if (title.toLowerCase(Locale.ROOT).contains(needle) || note.toLowerCase(Locale.ROOT).contains(needle)) {
-                Map<String, Object> j = eventJson(row);
-                j.put("snippet", snippet(note.isEmpty() ? title : note, needle, 90));
-                events.add(j);
-                if (events.size() >= 20) break;
+        if ("all".equals(type) || "events".equals(type)) {
+            for (Map<String, Object> row : db.query("SELECT * FROM events WHERE user_id = ? ORDER BY date DESC, all_day DESC, start_time ASC, id DESC", currentUserId)) {
+                String title = nvl(row.get("title"));
+                String note = nvl(row.get("note"));
+                String titleFold = fold(title);
+                String noteFold = fold(note);
+                if (titleFold.contains(needle) || noteFold.contains(needle)) {
+                    Map<String, Object> j = eventJson(row);
+                    String basis = noteFold.contains(needle) ? note : (note.isEmpty() ? title : note);
+                    j.put("snippet", snippet(basis, needle, 90));
+                    events.add(j);
+                    if (events.size() >= 20) break;
+                }
             }
         }
         List<Map<String, Object>> notes = new ArrayList<Map<String, Object>>();
-        for (Map<String, Object> row : db.query("SELECT * FROM notes WHERE user_id = ? ORDER BY date DESC, updated_at DESC, id DESC", currentUserId)) {
-            String title = nvl(row.get("title"));
-            String content = nvl(row.get("content"));
-            if (title.toLowerCase(Locale.ROOT).contains(needle) || content.toLowerCase(Locale.ROOT).contains(needle)) {
-                notes.add(Json.obj("id", row.get("id"), "date", row.get("date"), "title", title,
-                        "snippet", snippet(content, needle, 110), "updatedAt", row.get("updated_at")));
-                if (notes.size() >= 20) break;
+        if ("all".equals(type) || "notes".equals(type)) {
+            for (Map<String, Object> row : db.query("SELECT * FROM notes WHERE user_id = ? ORDER BY date DESC, updated_at DESC, id DESC", currentUserId)) {
+                String title = nvl(row.get("title"));
+                String content = nvl(row.get("content"));
+                String titleFold = fold(title);
+                String contentFold = fold(content);
+                if (titleFold.contains(needle) || contentFold.contains(needle)) {
+                    notes.add(Json.obj("id", row.get("id"), "date", row.get("date"), "title", title,
+                            "snippet", snippet(content, needle, 110), "updatedAt", row.get("updated_at")));
+                    if (notes.size() >= 20) break;
+                }
             }
         }
         List<Map<String, Object>> markings = new ArrayList<Map<String, Object>>();
-        for (Map<String, Object> row : db.query("SELECT * FROM markings WHERE user_id = ? ORDER BY date DESC, id DESC", currentUserId)) {
-            String label = nvl(row.get("label"));
-            if (label.toLowerCase(Locale.ROOT).contains(needle)) {
-                markings.add(markingJson(row));
-                if (markings.size() >= 20) break;
+        if ("all".equals(type) || "markings".equals(type)) {
+            for (Map<String, Object> row : db.query("SELECT * FROM markings WHERE user_id = ? ORDER BY date DESC, id DESC", currentUserId)) {
+                String label = nvl(row.get("label"));
+                if (fold(label).contains(needle)) {
+                    markings.add(markingJson(row));
+                    if (markings.size() >= 20) break;
+                }
             }
         }
-        return Json.obj("query", q, "events", events, "notes", notes, "markings", markings,
+        return Json.obj("query", q, "type", type, "events", events, "notes", notes, "markings", markings,
                 "total", events.size() + notes.size() + markings.size());
     }
 
-    private static String snippet(String text, String lowerNeedle, int max) {
+    private static int originalIndexForFolded(String text, int foldedIndex) {
+        if (text == null || foldedIndex <= 0) return 0;
+        int folded = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (folded >= foldedIndex) return i;
+            char c = text.charAt(i);
+            if (c == '\u00df') {
+                // fold() expands ß to "ss" (2 chars)
+                if (folded + 1 == foldedIndex) return i + 1;
+                folded += 2;
+            } else {
+                folded += 1;
+            }
+        }
+        return text.length();
+    }
+
+    private static String snippet(String text, String foldedNeedle, int max) {
         if (text == null) return "";
-        String lower = text.toLowerCase(Locale.ROOT);
-        int idx = lower.indexOf(lowerNeedle);
-        int start = idx < 0 ? 0 : Math.max(0, idx - 30);
+        String lower = fold(text);
+        int idx = lower.indexOf(foldedNeedle);
+        int origIdx = idx < 0 ? 0 : originalIndexForFolded(text, idx);
+        int start = Math.max(0, origIdx - 30);
         int end = Math.min(text.length(), start + max);
         String s = text.substring(start, end);
         if (start > 0) s = "\u2026" + s;
@@ -1086,18 +1174,40 @@ public final class Backend {
             db.update("DELETE FROM notes WHERE user_id = ?", currentUserId);
             db.update("DELETE FROM events WHERE user_id = ?", currentUserId);
         }
+
+        int importedMarkings = 0;
+        int importedNotes = 0;
+        int importedEvents = 0;
+        int skipped = 0;
+
         for (String[] m : markings) {
+            if ("merge".equals(mode) && existsMarking(m[0], m[1], m[2])) {
+                skipped++;
+                continue;
+            }
             db.update("INSERT INTO markings(user_id, date, label, color, created_at, updated_at) VALUES(?,?,?,?,?,?)",
                     currentUserId, m[0], m[1], m[2], m[3], m[4]);
+            importedMarkings++;
         }
         for (String[] n : notes) {
+            if ("merge".equals(mode) && existsNote(n[0], n[1], n[2])) {
+                skipped++;
+                continue;
+            }
             db.update("INSERT INTO notes(user_id, date, title, content, created_at, updated_at) VALUES(?,?,?,?,?,?)",
                     currentUserId, n[0], n[1], n[2], n[3], n[4]);
+            importedNotes++;
         }
         for (Object[] pair : events) {
-            insertEvent((EventData) pair[0], (String) pair[1], (String) pair[2]);
+            EventData e = (EventData) pair[0];
+            if ("merge".equals(mode) && existsEvent(e)) {
+                skipped++;
+                continue;
+            }
+            insertEvent(e, (String) pair[1], (String) pair[2]);
+            importedEvents++;
         }
-        return Json.obj("mode", mode, "markings", markings.size(), "notes", notes.size(), "events", events.size());
+        return Json.obj("mode", mode, "markings", importedMarkings, "notes", importedNotes, "events", importedEvents, "skipped", skipped);
     }
 
     private static List<Object> optionalList(Object raw, String name) {
@@ -1110,6 +1220,142 @@ public final class Backend {
         @SuppressWarnings("unchecked")
         List<Object> list = (List<Object>) raw;
         return list;
+    }
+
+    private boolean existsMarking(String date, String label, String color) {
+        return count("SELECT COUNT(*) AS c FROM markings WHERE user_id = ? AND date = ? AND label = ? AND color = ?",
+                currentUserId, date, label, color) > 0;
+    }
+
+    private boolean existsNote(String date, String title, String content) {
+        return count("SELECT COUNT(*) AS c FROM notes WHERE user_id = ? AND date = ? AND title = ? AND content = ?",
+                currentUserId, date, title, content) > 0;
+    }
+
+    private boolean existsEvent(EventData e) {
+        return count("SELECT COUNT(*) AS c FROM events WHERE user_id = ? AND date = ? AND title = ? AND all_day = ? AND start_time = ? AND end_time = ? AND note = ?",
+                currentUserId, e.date, e.title, e.allDay ? 1 : 0, e.startTime, e.endTime, e.note) > 0;
+    }
+
+    private Object icsExport() {
+        Map<String, Object> user = requireUser();
+        String now = nowIso();
+        String dtstamp = icsUtcStamp(now);
+        StringBuilder sb = new StringBuilder();
+        icsLine(sb, "BEGIN:VCALENDAR");
+        icsLine(sb, "VERSION:2.0");
+        icsLine(sb, "PRODID:-//KalenderV1.1//Offline//DE");
+        icsLine(sb, "CALSCALE:GREGORIAN");
+        icsLine(sb, "METHOD:PUBLISH");
+        icsLine(sb, "X-WR-CALNAME:KalenderV1.1 Termine");
+        List<Map<String, Object>> rows = db.query(
+                "SELECT * FROM events WHERE user_id = ? ORDER BY date ASC, all_day DESC, start_time ASC, id ASC",
+                currentUserId);
+        for (Map<String, Object> row : rows) {
+            String date = nvl(row.get("date"));
+            boolean allDay = Json.longVal(row.get("all_day")) != 0;
+            String title = nvl(row.get("title"));
+            String note = nvl(row.get("note"));
+            String start = nvl(row.get("start_time"));
+            String end = nvl(row.get("end_time"));
+            long id = Json.longVal(row.get("id"));
+            icsLine(sb, "BEGIN:VEVENT");
+            icsLine(sb, "UID:event-" + id + "-" + currentUserId + "@kalender-v1.1.local");
+            icsLine(sb, "DTSTAMP:" + dtstamp);
+            if (allDay) {
+                icsLine(sb, "DTSTART;VALUE=DATE:" + icsDate(date));
+                icsLine(sb, "DTEND;VALUE=DATE:" + icsDate(LocalDate.parse(date).plusDays(1).toString()));
+            } else {
+                icsLine(sb, "DTSTART:" + icsDateTime(date, start));
+                icsLine(sb, "DTEND:" + icsDateTime(date, end));
+            }
+            icsLine(sb, "SUMMARY:" + icsEscape(title));
+            if (note.trim().length() > 0) {
+                icsLine(sb, "DESCRIPTION:" + icsEscape(note));
+            }
+            icsLine(sb, "END:VEVENT");
+        }
+        icsLine(sb, "END:VCALENDAR");
+        String username = safeFilePart(nvl(user.get("username")));
+        String filename = "kalender-termine-" + username + "-" + LocalDate.now().toString() + ".ics";
+        return Json.obj("filename", filename, "mime", "text/calendar", "content", sb.toString(), "count", rows.size());
+    }
+
+    private static String icsDate(String yyyyMmDd) {
+        return yyyyMmDd.replace("-", "");
+    }
+
+    private static String icsDateTime(String yyyyMmDd, String hhMm) {
+        return icsDate(yyyyMmDd) + "T" + hhMm.replace(":", "") + "00";
+    }
+
+    private static String icsUtcStamp(String isoInstant) {
+        // isoInstant ist z.B. 2026-12-28T12:34:56Z
+        String s = isoInstant == null ? nowIso() : isoInstant.trim();
+        try {
+            Instant i = Instant.parse(s);
+            java.time.ZonedDateTime z = i.atZone(java.time.ZoneOffset.UTC);
+            return String.format(Locale.ROOT, "%04d%02d%02dT%02d%02d%02dZ",
+                    z.getYear(), z.getMonthValue(), z.getDayOfMonth(),
+                    z.getHour(), z.getMinute(), z.getSecond());
+        } catch (Exception ex) {
+            // Fallback: einfache Umformung
+            String digits = s.replaceAll("[^0-9]", "");
+            if (digits.length() >= 14) {
+                return digits.substring(0, 8) + "T" + digits.substring(8, 14) + "Z";
+            }
+            return "19700101T000000Z";
+        }
+    }
+
+    private static String icsEscape(String value) {
+        if (value == null) return "";
+        String s = value.replace("\\", "\\\\");
+        s = s.replace(";", "\\;");
+        s = s.replace(",", "\\,");
+        s = s.replace("\r\n", "\n");
+        s = s.replace("\r", "\n");
+        s = s.replace("\n", "\\n");
+        return s;
+    }
+
+    private static void icsLine(StringBuilder sb, String line) {
+        // RFC 5545: Zeilen nach 75 Oktetten (UTF-8) falten; Fortsetzungen mit fuehrendem Leerzeichen.
+        byte[] bytes = line.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (bytes.length <= 75) {
+            sb.append(line).append("\r\n");
+            return;
+        }
+        int pos = 0;
+        boolean first = true;
+        while (pos < bytes.length) {
+            int limit = first ? 75 : 74; // Folgezeile: 1 Space + 74 Oktette Nutzdaten
+            int take = Math.min(limit, bytes.length - pos);
+            // Nicht mitten in einer UTF-8-Fortsetzungssequenz schneiden (10xxxxxx).
+            while (pos + take < bytes.length && (bytes[pos + take] & 0xC0) == 0x80) {
+                take--;
+            }
+            if (take <= 0) take = Math.min(limit, bytes.length - pos);
+            if (!first) sb.append(' ');
+            sb.append(new String(bytes, pos, take, java.nio.charset.StandardCharsets.UTF_8));
+            sb.append("\r\n");
+            pos += take;
+            first = false;
+        }
+    }
+
+    private static String safeFilePart(String s) {
+        String v = trim(s);
+        if (v.isEmpty()) return "benutzer";
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+            out.append(ok ? c : '_');
+            if (out.length() >= 40) break;
+        }
+        String r = out.toString();
+        return r.isEmpty() ? "benutzer" : r;
     }
 
     private Object appInfo() {
@@ -1224,6 +1470,14 @@ public final class Backend {
         return c.toUpperCase(Locale.ROOT);
     }
 
+    private static String normalizeColorOrEmpty(String raw) {
+        String c = trim(raw);
+        if (c.isEmpty() || !COLOR_RE.matcher(c).matches()) {
+            return "";
+        }
+        return c.toUpperCase(Locale.ROOT);
+    }
+
     private static LocalDate requireDate(String raw, String message) {
         if (raw == null || !DATE_RE.matcher(raw).matches()) {
             throw new ApiException(message);
@@ -1286,6 +1540,14 @@ public final class Backend {
 
     private static String trim(String s) {
         return s == null ? "" : s.trim();
+    }
+
+    private static String fold(String s) {
+        if (s == null) return "";
+        // Unicode-fallunabhaengig inkl. deutscher Umlaute/ß.
+        String lower = s.toLowerCase(Locale.ROOT);
+        // ß bleibt bei toLowerCase ROOT gleich; fuer Vergleiche gegen "SS"/"ss" normalisieren.
+        return lower.replace("\u00df", "ss");
     }
 
     private static Set<String> setOf(String... values) {

@@ -40,7 +40,7 @@ const { Runner, dayCell, shot, text, count, waitToast, waitToastsGone, gotoNav, 
     assert(await statVal('home-stat-events') === '2' && await statVal('home-stat-notes') === '1' && await statVal('home-stat-marked') === '3', 'Statistiken nach Neustart verändert');
     assert(await page.evaluate(() => document.documentElement.getAttribute('data-theme')) === 'dark', 'Design nach Neustart verloren');
     assert(await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent').trim().toUpperCase()) === '#EC4899', 'Akzentfarbe nach Neustart verloren');
-    await page.waitForFunction(() => Array.isArray(window.__kalenderReminders) && window.__kalenderReminders.length === 2);
+    await page.waitForFunction(() => Array.isArray(window.__kalenderReminders) && window.__kalenderReminders.length === 4);
     await shotS('e2e-24-nach-neustart-home.png');
   });
 

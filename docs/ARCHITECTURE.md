@@ -1,10 +1,10 @@
-# Architektur – KalenderV1.0
+# Architektur – KalenderV1.1
 
 Dieses Dokument beschreibt den technischen Aufbau von App, Backend und Admin-Konsole. Für einen schnellen Überblick siehe [README.md](../README.md).
 
 ## 1. Überblick
 
-KalenderV1.0 ist in vier Schichten aufgeteilt:
+KalenderV1.1 ist in vier Schichten aufgeteilt:
 
 | Schicht | Ort | Aufgabe |
 |---|---|---|
@@ -49,11 +49,12 @@ Indizes: `idx_markings_user_date`, `idx_notes_user_date`, `idx_events_user_date`
 |---|---|
 | Auth/Konten | `auth.status`, `auth.current`, `auth.login` (Benutzername oder E-Mail), `auth.logout`, `accounts.import` |
 | Startseite/Kalender | `home.get`, `calendar.range`, `day.get` |
-| Markierungen | `marking.add`, `marking.addMany`, `marking.update`, `marking.delete` |
+| Suche | `search` (optional Typfilter `all`/`events`/`notes`/`markings`) |
+| Markierungen | `marking.add`, `marking.addMany`, `marking.update`, `marking.delete`, `marking.suggestions` |
 | Notizen | `note.add`, `note.update`, `note.delete` |
 | Termine | `event.add`, `event.update`, `event.delete` |
 | Einstellungen/Erinnerungen | `settings.save`, `reminders.upcoming` |
-| Backup | `backup.export`, `backup.import` (Modus `merge` oder `replace`) |
+| Backup/Export | `backup.export`, `backup.import` (Modus `merge` oder `replace`), `ics.export` |
 | Info | `app.info` |
 
 Wichtige Validierungen: Datum `YYYY-MM-DD`, Farbe `#RRGGBB`, Uhrzeit `HH:MM` mit `Ende > Start`, Titel/Inhalt-Längen, Pflichtfelder; Fehlermeldungen sind deutsch und werden im UI direkt angezeigt. Überschneidende Termine sind zulässig und werden in der Tagesansicht als überlappend markiert.
@@ -95,7 +96,7 @@ Wichtige Validierungen: Datum `YYYY-MM-DD`, Farbe `#RRGGBB`, Uhrzeit `HH:MM` mit
 | `AdminCrypto.cs` | PBKDF2-SHA256, Verifikation, Passwort-Generator, Stärkeanzeige |
 | `QrCode.cs` | eigener QR-Encoder (Byte-Modus, EC-Level M, Versionen 1–10) + PNG-Rendering |
 | `Json.cs` | eigener JSON-Parser/Writer (keine externen Abhängigkeiten) |
-| `SelfTest.cs` | Headless-Selbsttest (38 Prüfungen), erzeugt Store, Kontodatei, QR-PNGs, Ergebnis-JSON |
+| `SelfTest.cs` | Headless-Selbsttest (45 Prüfungen), erzeugt Store, Kontodatei, QR-PNGs, Ergebnis-JSON |
 
 **Speicherort:** `%APPDATA%\KalenderV1.0Admin\admin-store.json` (Format `kalender-admin`, Version 1) mit `adminPasswordHash`, `adminCreatedAt`, `adminPasswordChangedAt`, `apkUrl`, `repoUrl`, `accounts[]`, `usage{}` (Schlüssel: Benutzername klein), `activity[]` (max. 300). Schreiben über temporäre Datei + `File.Replace`/Move (atomar).
 
@@ -112,7 +113,7 @@ Wichtige Validierungen: Datum `YYYY-MM-DD`, Farbe `#RRGGBB`, Uhrzeit `HH:MM` mit
   "format": "kalender-accounts",
   "version": 1,
   "exportedAt": "2026-12-26T00:00:00Z",
-  "app": "KalenderV1.0 Admin 1.0.0",
+  "app": "KalenderV1.1 Admin 1.1.0",
   "accounts": [
     {
       "username": "anna",
@@ -137,7 +138,7 @@ Beim Import werden Konten anhand des Benutzernamens zusammengeführt/aktualisier
   "version": 1,
   "backupId": "…",
   "exportedAt": "2026-12-24T18:30:00Z",
-  "appVersion": "1.0.0",
+  "appVersion": "1.1.0",
   "account": { "username": "anna", "displayName": "Anna Muster" },
   "markings": [{ "date": "2027-01-12", "label": "Urlaub", "color": "#14B8A6" }],
   "notes": [{ "date": "2027-01-18", "title": "Packliste", "content": "…" }],
@@ -168,7 +169,7 @@ Eigene Implementierung ohne Fremdbibliothek:
 - Rendering: dunkle Module `#0B1220` auf Weiß, 4 Module Ruhezone, konfigurierbare Modulgröße (Vorschau in der UI, 12 px/Modul beim PNG-Export).
 - Verifikation: Der Admin-SelfTest schreibt PNGs (`QR-default.png` 85 Bytes → Version 6, `QR-short.png` → Version 3, `QR-long.png` → Version 9, `QR-v10.png` → Version 10); `tests/admin/verify-qr.js` dekodiert sie mit jsQR und vergleicht die URLs. Zusätzlich prüft der SelfTest die Kapazitätsgrenzen (106/107, 122/123, 152/153, 180/181 Bytes) und dass 214 Bytes abgelehnt werden.
 
-**URL-Validierung:** `https://` oder `http://`, nur ASCII-Zeichen 0x21–0x7E (keine Leerzeichen, keine Umlaute), max. 213 Bytes. Standard-URL: `https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.0.apk`.
+**URL-Validierung:** `https://` oder `http://`, nur ASCII-Zeichen 0x21–0x7E (keine Leerzeichen, keine Umlaute), max. 213 Bytes. Standard-URL: `https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.1.apk`.
 
 ## 9. Build-Pipeline
 
@@ -178,18 +179,18 @@ Eigene Implementierung ohne Fremdbibliothek:
 2. `aapt2 link` gegen `platforms/android-35/android.jar` mit `--java` (erzeugt `R.java`), `--manifest`, `--min-sdk-version 26`, `--target-sdk-version 35`, `-o` Basis-APK (ohne `-A`, siehe Hinweis unten)
 3. `javac` über `core/src`, `app/src` und generiertes `R.java` gegen `android.jar`
 4. `d8` → `classes.dex`
-5. `classes.dex` + `app/assets/**` als `assets/...` mit expliziten `/`-Trennern in das APK (ZIP), danach Kontrolle auf Backslash-freie Einträge; `zipalign -f 4`, `apksigner sign` (v1+v2; Keystore im Arbeitsordner, nicht im Repository)
+5. `classes.dex` + `app/assets/**` als `assets/...` mit expliziten `/`-Trennern in das APK (ZIP), danach Kontrolle auf Backslash-freie Einträge; `zipalign -f 4`, `apksigner sign` (v2+v3; Keystore im Arbeitsordner, nicht im Repository)
 
-Ergebnis: `KalenderV1.0.apk` (107.828 Bytes, Paket `de.kalender.v1`, versionCode 2, versionName 1.0.0).
+Ergebnis: `KalenderV1.1.apk` (116.020 Bytes, Paket `de.kalender.v1`, versionCode 3, versionName 1.1.0).
 
-**Wichtig zu den Assets:** `aapt2 link -A` schreibt die Asset-Einträge unter Windows mit Backslash als Trenner (`assets/www\index.html`). Android behandelt den Backslash als Teil des Dateinamens, wodurch `file:///android_asset/www/index.html` auf dem Gerät nicht gefunden wird (Build 1 zeigte deshalb eine WebView-Fehlerseite). Der Build bindet die Assets daher selbst mit expliziten `/`-Trennern ein (`assets/www/index.html`, `assets/www/js/app.js`, …) und prüft anschließend, dass kein ZIP-Eintrag einen Backslash enthält und alle Pflicht-Einträge vorhanden sind. `versionCode 2` kennzeichnet diesen korrigierten Build; die Signatur verwendet denselben Schlüssel wie Build 1.
+**Wichtig zu den Assets:** `aapt2 link -A` schreibt die Asset-Einträge unter Windows mit Backslash als Trenner (`assets/www\index.html`). Android behandelt den Backslash als Teil des Dateinamens, wodurch `file:///android_asset/www/index.html` auf dem Gerät nicht gefunden wird (Build 1 zeigte deshalb eine WebView-Fehlerseite). Der Build bindet die Assets daher selbst mit expliziten `/`-Trennern ein (`assets/www/index.html`, `assets/www/js/app.js`, …) und prüft anschließend, dass kein ZIP-Eintrag einen Backslash enthält und alle Pflicht-Einträge vorhanden sind. `versionCode 3` kennzeichnet diesen korrigierten Build; die Signatur verwendet denselben Schlüssel wie Build 1.
 
 **Admin-EXE (`scripts/build_admin.ps1`):** `csc.exe /target:winexe /codepage:65001 /optimize+ /win32manifest:admin\app.manifest /reference:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll` über alle `admin/*.cs` (C# 5, damit das mit Windows gelieferte .NET-Framework-4.x-`csc.exe` genügt). Optional wird `admin/app.ico` eingebunden, falls vorhanden.
 
 ## 10. Tests und Werkzeuge
 
-- `tests/java/…/BackendTest.java`: 136 Prüfungen gegen `Backend` + `JdbcSqlDb` in einer temporären SQLite-Datei (inkl. Neustart-Simulation durch Neuöffnen der DB).
+- `tests/java/…/BackendTest.java`: 151 Prüfungen gegen `Backend` + `JdbcSqlDb` in einer temporären SQLite-Datei (inkl. Neustart-Simulation durch Neuöffnen der DB).
 - `tools/…/DesktopServer.java`: JDK-`HttpServer`, liefert `app/assets/www` aus und stellt `POST /rpc` bereit; wird von Playwright (Edge/Chromium) genutzt.
-- `tests/ui/e2e.js` (55 Prüfungen), `tests/ui/e2e-restart.js` (7 Prüfungen), `tests/ui/screenshots.js` (Demo-Daten + Screenshots).
+- `tests/ui/e2e.js` (60 Prüfungen), `tests/ui/e2e-restart.js` (7 Prüfungen), `tests/ui/screenshots.js` (Demo-Daten + Screenshots).
 - `tests/admin/verify-qr.js` (QR-Dekodierung mit jsQR), `tests/admin/interop.js` (Kontodatei aus der EXE → Import ins Java-Backend → Login), `tests/admin/gui-smoke.ps1` (echte EXE per Win32-Nachrichten: Ersteinrichtung, Konto anlegen, Passwort-Reset, Seitenwechsel, Abmelden/Anmelden).
 - `docs/screenshots/` (aus `screenshots.js` bzw. `gui-smoke.ps1`), `docs/evidence/` (Protokolle der Testläufe).

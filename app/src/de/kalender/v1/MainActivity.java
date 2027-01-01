@@ -47,7 +47,7 @@ import java.util.List;
  */
 public final class MainActivity extends Activity {
 
-    static final String VERSION_NAME = "1.0.0";
+    static final String VERSION_NAME = "1.1.0";
 
     private static final String TAG = "KalenderV1";
     private static final int REQ_PICK = 4101;

@@ -1,28 +1,28 @@
-# KalenderV1.0
+﻿# KalenderV1.1
 
 **Offline-Kalender für Android (deutsch, mehrbenutzerfähig) mit Windows-Admin-Konsole zur Kontoverwaltung, QR-Code-Erstellung und Nutzungsauswertung.**
 
-KalenderV1.0 besteht aus zwei Teilen, die vollständig ohne Internetverbindung funktionieren:
+KalenderV1.1 besteht aus zwei Teilen, die vollständig ohne Internetverbindung funktionieren:
 
 | Komponente | Datei | Zielsystem |
 |---|---|---|
-| **Kalender-App** | [`KalenderV1.0.apk`](releases/KalenderV1.0.apk) | Android 8.0+ (API 26–35) |
+| **Kalender-App** | [`KalenderV1.1.apk`](releases/KalenderV1.1.apk) | Android 8.0+ (API 26–35) |
 | **Admin-Konsole** | [`KalenderAdmin.exe`](releases/KalenderAdmin.exe) | Windows 10/11 (.NET Framework 4.8) |
 
 Die App speichert alle Daten lokal in SQLite, trennt die Daten pro Konto und benötigt **keine Internet-Berechtigung**. Die Admin-Konsole läuft als lokale Windows-Anwendung: Sie legt Konten an, erzeugt Passwort-Hashes (PBKDF2-SHA256), exportiert eine Kontodatei für die App, erzeugt Zugangsdaten-CSV, QR-Code-PNGs für den APK-Download und wertet optionale Backups der App aus.
 
 ---
 
-## Download (Release v1.0.0)
+## Download (Release v1.1.0)
 
 | Datei | SHA-256 |
 |---|---|
-| [KalenderV1.0.apk](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.0.0/KalenderV1.0.apk) | `7b91ec3f859952b3eb9335d6eb232db11b6c8fc61dcda0b3d37563ff749bfd7f` |
-| [KalenderAdmin.exe](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.0.0/KalenderAdmin.exe) | `5a7c78d3f38011535a4fec96d64a33251e166ea0f8219efd94f54daf97d1d2c9` |
-| [SHA256SUMS.txt](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.0.0/SHA256SUMS.txt) | – |
+| [KalenderV1.1.apk](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.1.0/KalenderV1.1.apk) | `F6BA36D014A4E8E1DD6F0439AD40BA8E72319020EDC5E0D246DEBC41F62CAAD8` |
+| [KalenderAdmin.exe](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.1.0/KalenderAdmin.exe) | `A81203355EB3F80FB818E42D676F1D5C118A44A2D1140302670490319BB9AAB5` |
+| [SHA256SUMS.txt](https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.1.0/SHA256SUMS.txt) | – |
 
-Release-Seite: <https://github.com/PanikSeb145/KalenderV1.0/releases/tag/v1.0.0>  
-Immer neueste APK (wird auch vom QR-Code der Admin-Konsole verwendet): <https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.0.apk>
+Release-Seite: <https://github.com/PanikSeb145/KalenderV1.0/releases/tag/v1.1.0>  
+Immer neueste APK (wird auch vom QR-Code der Admin-Konsole verwendet): <https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.1.apk>
 
 ---
 
@@ -32,22 +32,22 @@ Immer neueste APK (wird auch vom QR-Code der Admin-Konsole verwendet): <https://
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/app-start-hell.png" width="235" alt="Startseite hell"><br><sub>Startseite (nur lesen)</sub></td>
-    <td align="center"><img src="docs/screenshots/app-monat-hell.png" width="235" alt="Monatsansicht"><br><sub>Monatsansicht</sub></td>
-    <td align="center"><img src="docs/screenshots/app-tag-details.png" width="235" alt="Tagesdetails"><br><sub>Tagesdetails mit Terminen, Notiz &amp; Markierung</sub></td>
-    <td align="center"><img src="docs/screenshots/app-woche.png" width="235" alt="Wochenansicht"><br><sub>Wochenansicht</sub></td>
+    <td align="center"><img src="docs/screenshots/app-01-start-hell.png" width="235" alt="Startseite hell"><br><sub>Startseite (nur lesen)</sub></td>
+    <td align="center"><img src="docs/screenshots/app-03-monat-hell.png" width="235" alt="Monatsansicht"><br><sub>Monatsansicht</sub></td>
+    <td align="center"><img src="docs/screenshots/app-04-tag-details.png" width="235" alt="Tagesdetails"><br><sub>Tagesdetails mit Terminen, Notiz &amp; Markierung</sub></td>
+    <td align="center"><img src="docs/screenshots/app-06-woche.png" width="235" alt="Wochenansicht"><br><sub>Wochenansicht</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/app-tag.png" width="235" alt="Tagesansicht"><br><sub>Tagesansicht</sub></td>
-    <td align="center"><img src="docs/screenshots/app-termin-dialog.png" width="235" alt="Termin-Dialog"><br><sub>Neuer Termin</sub></td>
-    <td align="center"><img src="docs/screenshots/app-navigation.png" width="235" alt="Navigation"><br><sub>Navigation (Drawer)</sub></td>
-    <td align="center"><img src="docs/screenshots/app-einstellungen-hell.png" width="235" alt="Einstellungen"><br><sub>Einstellungen</sub></td>
+    <td align="center"><img src="docs/screenshots/app-07-tag.png" width="235" alt="Tagesansicht"><br><sub>Tagesansicht</sub></td>
+    <td align="center"><img src="docs/screenshots/app-05-termin-dialog.png" width="235" alt="Termin-Dialog"><br><sub>Neuer Termin</sub></td>
+    <td align="center"><img src="docs/screenshots/app-02-navigation.png" width="235" alt="Navigation"><br><sub>Navigation (Drawer)</sub></td>
+    <td align="center"><img src="docs/screenshots/app-08-einstellungen-hell.png" width="235" alt="Einstellungen"><br><sub>Einstellungen</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/app-start-dunkel.png" width="235" alt="Startseite dunkel"><br><sub>Startseite dunkel</sub></td>
-    <td align="center"><img src="docs/screenshots/app-monat-dunkel.png" width="235" alt="Monat dunkel"><br><sub>Monatsansicht dunkel</sub></td>
-    <td align="center"><img src="docs/screenshots/app-tag-details-dunkel.png" width="235" alt="Tagesdetails dunkel"><br><sub>Tagesdetails dunkel</sub></td>
-    <td align="center"><img src="docs/screenshots/app-einstellungen-dunkel.png" width="235" alt="Einstellungen dunkel"><br><sub>Einstellungen dunkel</sub></td>
+    <td align="center"><img src="docs/screenshots/app-10-start-dunkel.png" width="235" alt="Startseite dunkel"><br><sub>Startseite dunkel</sub></td>
+    <td align="center"><img src="docs/screenshots/app-11-monat-dunkel.png" width="235" alt="Monat dunkel"><br><sub>Monatsansicht dunkel</sub></td>
+    <td align="center"><img src="docs/screenshots/app-12-tag-details-dunkel.png" width="235" alt="Tagesdetails dunkel"><br><sub>Tagesdetails dunkel</sub></td>
+    <td align="center"><img src="docs/screenshots/app-09-einstellungen-dunkel.png" width="235" alt="Einstellungen dunkel"><br><sub>Einstellungen dunkel</sub></td>
   </tr>
 </table>
 
@@ -86,14 +86,14 @@ Weitere Screenshots: [`docs/screenshots/`](docs/screenshots) (u. a. `admin-konto
   Klare deutsche Fehlermeldungen für falsches Passwort, deaktiviertes Konto und fehlende Konten („Noch keine Konten auf diesem Gerät“).
 - **Konten offline einrichten:** Kontodatei (JSON) aus der Admin-Konsole per Einfügen oder Dateiauswahl importieren. Konten, die nicht mehr in der Datei stehen, werden deaktiviert.
 - **Mehrbenutzer & Datentrennung:** Jede Anmeldung sieht ausschließlich die eigenen Markierungen, Notizen, Termine und Einstellungen (Trennung über `user_id` in jeder Tabelle). Abmelden und Kontowechsel über Drawer bzw. Einstellungen mit Bestätigung.
-- **Markierungen:** beliebig viele Tage **einzeln oder gemeinsam** (Mehrfachauswahl-Modus) markieren; jede Markierung hat eine **Bezeichnung** und eine **Farbe**; bearbeiten und löschen; farbige Punkte/Balken in allen Ansichten.
-- **Termine:** **ganztägig** oder **mit Uhrzeit** (Start/Ende, Validierung „Ende nach Start“), Farbe, Notiz und Erinnerung (5/10/15/30/60 Minuten oder „Zum Termin“). **Überschneidungen werden nicht blockiert**, sondern in der Tagesansicht als überlappend gekennzeichnet.
+- **Markierungen:** beliebig viele Tage **einzeln oder gemeinsam** (Mehrfachauswahl-Modus) markieren; jede Markierung hat eine **Bezeichnung** und eine **Farbe**; bearbeiten und löschen; farbige Punkte/Balken in allen Ansichten. Beim Anlegen stehen **Schnellvorschläge** aus zuletzt/häufig genutzten eigenen Markierungen sowie deutsche Standardvorlagen (z. B. Urlaub, Geburtstag, Feiertag, Homeoffice, Wichtig) zur Auswahl.
+- **Termine:** **ganztätig** oder **mit Uhrzeit** (Start/Ende, Validierung „Ende nach Start“), Farbe, Notiz und Erinnerung (0/10/15/30/60 Minuten oder „Zum Termin“). Bei Zeitänderung wird die Endzeit intelligent mitgeführt; **Dauerchips** (30 Min., 1 Std., 1,5 Std., 2 Std.) setzen die Endzeit schnell, und bestehende Termine lassen sich per **Duplizieren** als Vorlage für einen neuen Termin übernehmen. **Überschneidungen werden nicht blockiert**, sondern in der Tagesansicht als überlappend gekennzeichnet.
 - **Notizen an jedem Tag** – auch an markierten Tagen – mit Titel, Inhalt, Erstell- und Änderungszeitstempel; vollständiges Anlegen, Bearbeiten und Löschen mit Bestätigung.
-- **Drei Kalenderansichten:** Monat (6-Wochen-Raster mit Terminbalken, Markierungspunkten, Notizmarkern), Woche (7 Tageskarten mit KW und Terminzeiten) und Tag (Abschnitte Termine / Notizen / Markierungen). Ansicht und Ankerdatum werden gespeichert.
+- **Drei Kalenderansichten:** Monat (6-Wochen-Raster mit Terminbalken, Markierungspunkten, Notizmarkern), Woche (7 Tageskarten mit KW und Terminzeiten) und Tag (Abschnitte Termine / Notizen / Markierungen). Navigation per **Wischgeste** (links/rechts) sowie **Tastatur** (Pfeil links/rechts, `t`/Pos1 für Heute) im Kalender; Ansicht und Ankerdatum werden gespeichert.
 - **Tages-Sheet:** Tipp auf einen Tag öffnet alle Einträge des Tages zum Anlegen, Bearbeiten und Löschen.
-- **Startseite (Home) = Nur-Lese-Übersicht:** nächster Monat als Mini-Kalender mit Legende, Kennzahlen (Termine, Notizen, markierte Tage), „Demnächst“, markierte Tage und Notizen des nächsten Monats. Ein Tipp auf einen Eintrag springt zur Bearbeitung in die Tagesansicht des Kalender-Tabs – auf der Startseite selbst gibt es keine Bearbeiten-/Hinzufügen-Schaltflächen.
-- **Suche** über Topbar: findet Termine, Notizen und Markierungen; Sprung zum Treffer.
-- **Einstellungen:** Design (System / Hell / Dunkel), Akzentfarbe (8 Farben), Schriftgröße (S / M / L / XL), Wochenstart (Montag / Sonntag), Standardansicht (Monat / Woche / Tag), Benachrichtigungen (Ein/Aus) und Standard-Erinnerung für neue Termine, Kontoinformationen, Daten & Backup.
+- **Startseite (Home) = Nur-Lese-Übersicht:** **Heute-Karte** („Heute auf einen Blick“) mit heutigen Terminen/Notizen/Markierungen sowie nächster Monat als klickbarer **Mini-Kalender** mit Legende, Kennzahlen (Termine, Notizen, markierte Tage), „Demnächst“, markierte Tage und Notizen des nächsten Monats. Ein Tipp auf einen Eintrag/Tag springt zur Bearbeitung in die Tagesansicht des Kalender-Tabs - auf der Startseite selbst gibt es keine Bearbeiten-/Hinzufügen-Schaltflächen.
+- **Suche** über Topbar: findet Termine, Notizen und Markierungen; **Kategorie-Filter** (Alle/Termine/Notizen/Markierungen) und sichere Treffer-Hervorhebung; Sprung zum Treffer.
+- **Einstellungen:** Design (System / Hell / Dunkel), Akzentfarbe (8 Farben), Schriftgröße (S / M / L / XL), Wochenstart (Montag / Sonntag), Standardansicht (Monat / Woche / Tag), Benachrichtigungen (Ein/Aus) und Standard-Erinnerung für neue Termine, Kontoinformationen, Daten & Backup. Zusätzlich: **Kontodatei direkt in den Einstellungen importieren** sowie **Termine als ICS exportieren** (.ics, offline).
 - **Benachrichtigungen:** lokale Termin-Erinnerungen zur gewählten Zeit (inkl. „Später erinnern“ nach 10 Minuten, Tipp öffnet den Tag), Neuplanung nach Neustart/Geräteboot.
 - **Backup:** Export und Import (Zusammenführen oder Ersetzen) als JSON-Datei; Import validiert die Datei.
 - **Bedienung & Gestaltung:** deutsches UI, Material-orientiertes Design mit hellen/dunklen Themes, Bedienelemente ≥ 48 dp, Leerzustände, Formularvalidierung, deutsche Bestätigungsdialoge vor Löschvorgängen, `resize`-fähige Layouts.
@@ -102,18 +102,18 @@ Weitere Screenshots: [`docs/screenshots/`](docs/screenshots) (u. a. `admin-konto
 ### Admin-Konsole (Windows, `KalenderAdmin.exe`)
 
 - **Lokales Admin-Passwort:** Ersteinrichtung beim ersten Start, Anmeldung mit PBKDF2-Hash-Prüfung, Sperre von 30 Sekunden nach 5 Fehlversuchen, Passwort ändern.
-- **Kontoverwaltung:** Konten anlegen (Benutzername, Anzeigename, E-Mail, Rolle Benutzer/Admin, Startpasswort), bearbeiten, aktivieren/deaktivieren, Passwort zurücksetzen, löschen (mit Bestätigung). Suche/Filter über die Kontenliste.
+- **Kontoverwaltung:** Konten anlegen (Benutzername, Anzeigename, E-Mail, Rolle Benutzer/Admin, Startpasswort), bearbeiten, aktivieren/deaktivieren, Passwort zurücksetzen, löschen (mit Bestätigung). Suche/Filter über die Kontenliste, **Status-/Rollen-Filter** sowie **klickbare Spaltensortierung** (mit Richtungspfeil).
 - **Passwort-Generator:** 16 Zeichen, garantiert alle Zeichenklassen, kryptographisch zufällig (`RNGCryptoServiceProvider`); Stärkeanzeige; Kopieren in die Zwischenablage.
-- **Export Kontodatei (JSON):** `kalender-accounts` v1 mit PBKDF2-Hashes – **ohne Klartext-Passwörter**; Import in der App.
+- **Export Kontodatei (JSON):** `kalender-accounts` v1 mit PBKDF2-Hashes - **ohne Klartext-Passwörter**; Import in der App. Bei unexportierten Kontoänderungen zeigt die Konsole einen **Exporthinweis** (Dirty/Export-Status).
 - **Export Zugangsdaten-CSV:** Semikolon-getrennt, UTF-8 mit BOM (Excel-freundlich), Spalten `benutzername; anzeigename; email; rolle; status; passwort_hash; passwort_neu; erstellt_am; geaendert_am; passwort_geaendert_am`. Klartext erscheint **nur** in `passwort_neu` und nur für Passwörter, die in der aktuellen Sitzung erzeugt wurden (reiner Arbeitsspeicher, wird beim Abmelden/Beenden verworfen).
-- **QR-Code:** lokale QR-Erzeugung (Byte-Modus, Fehlerkorrektur M, Versionen 1–10, max. 213 ASCII-Bytes) für den APK-Download-Link; Standard ist `https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.0.apk`; eigene URL möglich; Export als PNG (12 px pro Modul, 4 Module Ruhezone), Link kopieren, im Browser öffnen.
-- **Nutzungs-Metriken:** Import von App-Backups (`kalender-backup` v1) je Konto (Markierungen, Notizen, Termine – ganztägig/getaktet); Dashboard mit Kennzahlen (Konten gesamt/aktiv/deaktiviert/mit Nutzungsdaten), Nutzungstabelle und Aktivitätsvorschau. Unbekannte Konten werden grau dargestellt.
+- **QR-Code:** lokale QR-Erzeugung (Byte-Modus, Fehlerkorrektur M, Versionen 1–10, max. 213 ASCII-Bytes) für den APK-Download-Link; Standard ist `https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.1.apk`; eigene URL möglich; Export als PNG (12 px pro Modul, 4 Module Ruhezone), Link kopieren, im Browser öffnen.
+- **Nutzungs-Metriken:** Import von App-Backups (`kalender-backup` v1) je Konto (Markierungen, Notizen, Termine - ganztägig/getaktet), auch als **Mehrfachimport** mehrerer Backup-Dateien; Dashboard mit Kennzahlen (Konten gesamt/aktiv/deaktiviert/mit Nutzungsdaten), Nutzungstabelle und Aktivitätsvorschau. Unbekannte Konten werden grau dargestellt.
 - **Aktivitätsprotokoll:** lokale Historie der Admin-Aktionen (max. 300 Einträge, neueste zuerst), löschbar.
 - **Lokale Speicherung:** `%APPDATA%\KalenderV1.0Admin\admin-store.json` (atomares Schreiben); abweichender Pfad über `--store <datei>`; deutschsprachige WinForms-Oberfläche mit DPI-Skalierung (getestet bei 100 % und 150 %).
 
 ### Sicherheit & Datenschutz
 
-- **Keine Klartext-Passwörter** in gespeicherten Dateien oder Datenbanken: Alle Konten- und Admin-Passwörter werden als `pbkdf2-sha256$210000$<Salt>$<Hash>` gespeichert (PBKDF2-HMAC-SHA256, 210.000 Iterationen, 16-Byte-Salt, 32-Byte-Schlüssel, 96-Bit-Hash – kompatibel zur bestehenden Formatvorgabe). Vergleich mit konstanter Laufzeit.
+- **Keine Klartext-Passwörter** in gespeicherten Dateien oder Datenbanken: Alle Konten- und Admin-Passwörter werden als `pbkdf2-sha256$210000$<Salt>$<Hash>` gespeichert (PBKDF2-HMAC-SHA256, 210.000 Iterationen, 16-Byte-Salt, 32-Byte-Schlüssel (256 Bit) – kompatibel zur bestehenden Formatvorgabe). Vergleich mit konstanter Laufzeit.
 - **Keine Konto-Enumeration** bei der App-Anmeldung: falscher Benutzername und falsches Passwort liefern dieselbe Meldung.
 - **Datentrennung pro Konto** in allen Tabellen und Abfragen; Kontowechsel erfordert Abmeldung.
 - **App ohne Internetzugriff:** keine `INTERNET`-Berechtigung, `usesCleartextTraffic="false"`, `allowBackup="false"`.
@@ -127,7 +127,7 @@ Weitere Screenshots: [`docs/screenshots/`](docs/screenshots) (u. a. `admin-konto
 
 ```
 ┌──────────────────────────── Android-Gerät (offline) ────────────────────────────┐
-│  KalenderV1.0.apk  (de.kalender.v1, minSdk 26, targetSdk 35)                    │
+│  KalenderV1.1.apk  (de.kalender.v1, minSdk 26, targetSdk 35)                    │
 │                                                                                  │
 │  MainActivity (Java)  ──WebView──►  app/assets/www  (HTML + CSS + Vanilla-JS)   │
 │     │  NativeBridge.rpc(action, payloadJson)          │ window.K (UI-Logik)     │
@@ -146,7 +146,7 @@ Weitere Screenshots: [`docs/screenshots/`](docs/screenshots) (u. a. `admin-konto
 │  Program → MainForm (Übersicht, Konten, QR-Code, Aktivität) + Dialoge            │
 │  AdminStore (Konten, Exporte, Nutzungsimport, Aktivitätslog) ─► admin-store.json │
 │  AdminCrypto (PBKDF2-SHA256)   QrCode (eigener QR-Encoder v1–10, EC M)           │
-│  SelfTest (--selftest, 38 Prüfungen)                                             │
+│  SelfTest (--selftest, 45 Prüfungen)                                             │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -170,7 +170,7 @@ KalenderV1.0/
 ├── tools/src/com/kalender/tools/  DesktopServer + JdbcSqlDb (nur für Tests/Demo)
 ├── scripts/                   build_apk.ps1, build_admin.ps1, run_backend_tests.ps1, run_ui_tests.ps1
 ├── tests/                     BackendTest.java, ui/ (Playwright-E2E + Screenshots), admin/ (QR, Interop, GUI-Smoke), fixtures/
-├── releases/                  KalenderV1.0.apk, KalenderAdmin.exe, SHA256SUMS.txt
+├── releases/                  KalenderV1.1.apk, KalenderAdmin.exe, SHA256SUMS.txt
 ├── docs/                      ARCHITECTURE.md, TESTING.md, screenshots/, evidence/
 ├── README.md, LICENSE (MIT), .gitignore
 ```
@@ -181,7 +181,7 @@ KalenderV1.0/
 
 ### Kalender-App (Android)
 
-1. `KalenderV1.0.apk` herunterladen (direkt oder per QR-Code aus der Admin-Konsole).
+1. `KalenderV1.1.apk` herunterladen (direkt oder per QR-Code aus der Admin-Konsole).
 2. Auf dem Gerät öffnen; falls gefragt, „Installation aus unbekannten Quellen“ für den Dateimanager/Browser erlauben.
 3. Die APK ist mit einem **selbstsignierten Testschlüssel** signiert (nicht im Repository enthalten) – Android bzw. Play Protect kann deshalb eine Sicherheitswarnung anzeigen. Für eine Veröffentlichung im Play Store wäre ein eigener Upload-Key nötig.
 4. Nach der Installation: Admin-Konsole starten, Konten anlegen, Kontodatei exportieren, auf das Gerät übertragen und in der App importieren (siehe unten).
@@ -199,7 +199,7 @@ KalenderV1.0/
 **APK** (JDK 11+, Android SDK mit `build-tools` und `platforms/android-35`; kein Gradle nötig):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build_apk.ps1 -WorkDir C:\temp\kalender-build -OutFile C:\temp\KalenderV1.0.apk
+powershell -ExecutionPolicy Bypass -File scripts\build_apk.ps1 -WorkDir C:\temp\kalender-build -OutFile C:\temp\KalenderV1.1.apk
 ```
 
 **Admin-EXE** (nur .NET Framework 4.x, `csc.exe` ist bei Windows dabei):
@@ -254,21 +254,21 @@ Alle automatisierten Tests laufen gegen den echten Fachcode (Java-Backend, WebVi
 
 | Testebene | Werkzeug | Ergebnis |
 |---|---|---|
-| Backend/Fachlogik (Krypto, Auth, Markierungen, Notizen, Termine, Suche, Backup, Settings, Neustart-Persistenz) | `BackendTest` (JVM, SQLite) | **136 / 136 bestanden** |
-| UI-End-to-End (Playwright/Edge gegen `DesktopServer` + WebView-Oberfläche, 412×915) | `tests/ui/e2e.js` | **55 / 55 bestanden**, 0 JS-Fehler |
+| Backend/Fachlogik (Krypto, Auth, Markierungen, Notizen, Termine, Suche, Backup, Settings, Neustart-Persistenz) | `BackendTest` (JVM, SQLite) | **151 / 151 bestanden** |
+| UI-End-to-End (Playwright/Edge gegen `DesktopServer` + WebView-Oberfläche, 412×915) | `tests/ui/e2e.js` | **60 / 60 bestanden**, 0 JS-Fehler |
 | Neustart-Persistenz (Server-Neustart, gleiche Datenbank, neuer Browser) | `tests/ui/e2e-restart.js` | **7 / 7 bestanden** |
-| Admin-Selbsttest (PBKDF2-Testvektor, Generator, Konten, Exporte, CSV, Backup-Import, Protokoll) | `KalenderAdmin.exe --selftest` | **38 / 38 bestanden** |
+| Admin-Selbsttest (PBKDF2-Testvektor, Generator, Konten, Exporte, CSV, Backup-Import, Protokoll) | `KalenderAdmin.exe --selftest` | **45 / 45 bestanden** |
 | QR-Codes (4 erzeugte PNGs zurückdekodiert) | `tests/admin/verify-qr.js` (jsQR) | **4 / 4 bestanden** |
 | Interoperabilität Admin-Kontodatei → Java-Backend (Import + Login) | `tests/admin/interop.js` | **8 / 8 bestanden** |
 | Admin-GUI-Smoke-Test (echte EXE, Ersteinrichtung → Konten → QR → Abmelden/Anmelden) | `tests/admin/gui-smoke.ps1` (Win32) | **19 / 19** (frischer Store) + **6 / 6** (gefüllter Store) |
 
-**On-Device-Test:** In der Build-Umgebung standen weder Gerät noch Emulator zur Verfügung. Die APK wurde gebaut, signiert und statisch geprüft (`aapt2 dump badging`, `apksigner verify`, ZIP-Inhaltsprüfung); die WebView-Oberfläche und das Java-Backend wurden über den Desktop-Server bzw. die JVM-Tests vollständig automatisiert getestet. Ein erster Test von Build 1 auf einem echten Handy deckte einen Fehler auf: `aapt2` hatte die Web-Assets mit Backslash-Pfaden eingepackt, sodass die WebView eine Fehlerseite zeigte. **Build 2 (versionCode 2)** behebt das (Assets mit `/`-Pfaden, im Build geprüft) – siehe [`docs/TESTING.md`](docs/TESTING.md). Die übrigen nativen Pfade (Berechtigungsdialog, AlarmManager, BootReceiver, Datei-Auswahl) sind implementiert, aber noch nicht auf einem Gerät ausgeführt (Checkliste M1–M10 in `docs/TESTING.md`).
+**On-Device-Test:** In der Build-Umgebung standen weder Gerät noch Emulator zur Verfügung. Die APK wurde gebaut, signiert und statisch geprüft (`aapt2 dump badging`, `apksigner verify`, ZIP-Inhaltsprüfung); die WebView-Oberfläche und das Java-Backend wurden über den Desktop-Server bzw. die JVM-Tests vollständig automatisiert getestet. Ein erster Test von Build 1 auf einem echten Handy deckte einen Fehler auf: `aapt2` hatte die Web-Assets mit Backslash-Pfaden eingepackt, sodass die WebView eine Fehlerseite zeigte. **Build 2 (versionCode 3)** behebt das (Assets mit `/`-Pfaden, im Build geprüft) – siehe [`docs/TESTING.md`](docs/TESTING.md). Die übrigen nativen Pfade (Berechtigungsdialog, AlarmManager, BootReceiver, Datei-Auswahl) sind implementiert, aber noch nicht auf einem Gerät ausgeführt (Checkliste M1–M10 in `docs/TESTING.md`).
 
 ---
 
 ## Bekannte Einschränkungen
 
-- **On-Device-Tests noch nicht abgeschlossen:** Build 1 zeigte auf einem echten Handy wegen falscher Asset-Pfade (Backslash statt `/`) eine Fehlerseite; Build 2 (versionCode 2) behebt das und ist statisch verifiziert. Noch nicht auf einem Gerät geprüft sind WebView-Wrapper, Berechtigungsdialoge, Erinnerungen/Benachrichtigungen (inkl. Hersteller mit aggressivem Energiemanagement), BootReceiver und Datei-Auswahl.
+- **On-Device-Tests noch nicht abgeschlossen:** Build 1 zeigte auf einem echten Handy wegen falscher Asset-Pfade (Backslash statt `/`) eine Fehlerseite; Build 2 (versionCode 3) behebt das und ist statisch verifiziert. Noch nicht auf einem Gerät geprüft sind WebView-Wrapper, Berechtigungsdialoge, Erinnerungen/Benachrichtigungen (inkl. Hersteller mit aggressivem Energiemanagement), BootReceiver und Datei-Auswahl.
 - **Keine Synchronisation zwischen Geräten:** Die App ist bewusst offline; Datenübertragung erfolgt über Backup-Dateien.
 - **Konten werden nicht automatisch aktualisiert:** Passwort-Reset oder Deaktivierung wirken erst nach erneutem Export der Kontodatei und Import in der App.
 - **CSV-Export:** Klartext-Passwörter erscheinen nur für in der laufenden Admin-Sitzung erzeugte Passwörter; ältere Passwörter sind nur als Hash exportierbar (nicht umkehrbar).

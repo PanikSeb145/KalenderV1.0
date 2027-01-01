@@ -44,7 +44,7 @@ public final class DesktopServer {
         int port = Integer.parseInt(args[0]);
         String dbFile = args[1];
         File webDir = new File(args[2]).getCanonicalFile();
-        String version = args.length > 3 ? args[3] : "1.0.0";
+        String version = args.length > 3 ? args[3] : "1.1.0";
 
         Backend backend = new Backend(new JdbcSqlDb(dbFile), version);
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);

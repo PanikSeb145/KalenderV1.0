@@ -8,6 +8,8 @@ import com.kalender.tools.JdbcSqlDb;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -46,6 +48,7 @@ public final class BackendTest {
         settings(dbPath);
         homeAndReminders();
         search();
+        v11Features(dbPath);
         backups();
         accountSyncAndInvalidation(dbPath);
 
@@ -444,6 +447,94 @@ public final class BackendTest {
         okData(b, "auth.login", map("identifier", "anna", "password", "Anna-Start!2026"));
     }
 
+
+    private static void v11Features(String dbPath) throws Exception {
+        section("V1.1 Features");
+        // Version
+        String db2 = dbPath + ".v11";
+        try { Files.deleteIfExists(Paths.get(db2)); Files.deleteIfExists(Paths.get(db2 + "-wal")); Files.deleteIfExists(Paths.get(db2 + "-shm")); } catch (Exception ignore) {}
+        Backend b2 = new Backend(new JdbcSqlDb(db2), "1.1.0");
+        Map<String, Object> info = okData(b2, "app.info", map());
+        check("app.info Version 1.1.0", "1.1.0".equals(info.get("version")));
+        Backend bDef = new Backend(new JdbcSqlDb(db2 + ".def"), null);
+        Map<String, Object> infoDef = okData(bDef, "app.info", map());
+        check("Default-Version 1.1.0", "1.1.0".equals(infoDef.get("version")));
+        bDef.close();
+
+        // Setup account
+        okData(b2, "accounts.import", map("data", bundle(account("anna", "Anna", "anna@example.de", "user", "active", "Anna-Start!2026"), account("bernd", "Bernd", "bernd@example.de", "user", "active", "Bernd-Start!2026"))));
+        okData(b2, "auth.login", map("identifier", "anna", "password", "Anna-Start!2026"));
+
+        // home.get todaySummary
+        String today = java.time.LocalDate.now().toString(); okData(b2, "event.add", map("date", today, "title", "Heute Termin", "allDay", true, "reminder", 0));
+        okData(b2, "note.add", map("date", today, "title", "Heute Notiz", "content", "Inhalt"));
+        okData(b2, "marking.add", map("date", today, "label", "Heute", "color", "#22C55E"));
+        Map<String, Object> home = okData(b2, "home.get", map());
+        Map<String, Object> ts = Json.asMap(home.get("todaySummary"), "todaySummary");
+        check("home.todaySummary vorhanden", ts != null && list(ts.get("events")).size() >= 1 && list(ts.get("notes")).size() >= 1 && list(ts.get("markings")).size() >= 1);
+
+        // marking.suggestions (konto-bezogen)
+        okData(b2, "marking.add", map("date", "2027-01-10", "label", "Zahnarzt", "color", "#0EA5E9"));
+        Map<String, Object> sugA = okData(b2, "marking.suggestions", map());
+        check("Markierungsvorschläge enthalten eigene Nutzung", containsSuggestion(list(sugA.get("suggestions")), "Zahnarzt", "#0EA5E9"));
+        okData(b2, "auth.logout", map());
+        okData(b2, "auth.login", map("identifier", "bernd", "password", "Bernd-Start!2026"));
+        Map<String, Object> sugB = okData(b2, "marking.suggestions", map());
+        check("Vorschläge konto-getrennt (kein Leak)", !containsSuggestion(list(sugB.get("suggestions")), "Zahnarzt", "#0EA5E9"));
+        okData(b2, "auth.logout", map());
+        okData(b2, "auth.login", map("identifier", "anna", "password", "Anna-Start!2026"));
+
+        // search type filter
+        okData(b2, "event.add", map("date", "2027-02-01", "title", "FilterEvent", "allDay", true, "reminder", 0));
+        okData(b2, "note.add", map("date", "2027-02-01", "title", "FilterNote", "content", "FilterEvent im Text"));
+        Map<String, Object> onlyEvents = okData(b2, "search", map("query", "FilterEvent", "type", "events"));
+        check("search type=events liefert nur Termine", list(onlyEvents.get("events")).size() >= 1 && list(onlyEvents.get("notes")).size() == 0 && list(onlyEvents.get("markings")).size() == 0);
+        Map<String, Object> onlyNotes = okData(b2, "search", map("query", "FilterEvent", "type", "notes"));
+        check("search type=notes liefert nur Notizen", list(onlyNotes.get("events")).size() == 0 && list(onlyNotes.get("notes")).size() >= 1);
+
+        // backup.import merge idempotent
+        Map<String, Object> backup = okData(b2, "backup.export", map());
+        int beforeMark = list(okData(b2, "backup.export", map()).get("markings")).size();
+        Map<String, Object> merge1 = okData(b2, "backup.import", map("data", Json.stringify(backup), "mode", "merge"));
+        check("Merge erneut: keine Duplikate", num(merge1, "markings") == 0 && num(merge1, "notes") == 0 && num(merge1, "events") == 0 && num(merge1, "skipped") > 0);
+        int afterMark = list(okData(b2, "backup.export", map()).get("markings")).size();
+        check("Merge erneut: Bestand unveraendert", beforeMark == afterMark);
+
+        // ics.export
+        okData(b2, "event.add", map("date", "2027-03-01", "title", "Meeting; Test, 1\\2", "allDay", false, "startTime", "09:00", "endTime", "10:30", "note", "Zeile1\nZeile2", "reminder", 0));
+        Map<String, Object> ics = okData(b2, "ics.export", map());
+        String content = String.valueOf(ics.get("content"));
+        check("ICS Basis", content.contains("BEGIN:VCALENDAR") && content.contains("VERSION:2.0") && content.contains("PRODID:-//KalenderV1.1//Offline//DE") && content.contains("BEGIN:VEVENT"));
+        check("ICS timed event", content.contains("DTSTART:20270301T090000") && content.contains("DTEND:20270301T103000"));
+        check("ICS all-day event", content.contains("DTSTART;VALUE=DATE:") && content.contains("DTEND;VALUE=DATE:"));
+        check("ICS escaping", content.contains("SUMMARY:Meeting\\; Test\\, 1\\\\2") && content.contains("DESCRIPTION:Zeile1\\nZeile2"));
+        String filename = String.valueOf(ics.get("filename"));
+        check("ICS Dateiname", filename.startsWith("kalender-termine-anna-") && filename.endsWith(".ics"));
+
+        // ICS konto-getrennt
+        okData(b2, "auth.logout", map());
+        okData(b2, "auth.login", map("identifier", "bernd", "password", "Bernd-Start!2026"));
+        Map<String, Object> icsB = okData(b2, "ics.export", map());
+        String contentB = String.valueOf(icsB.get("content"));
+        check("ICS konto-getrennt", !contentB.contains("Meeting; Test") && !contentB.contains("Heute Termin"));
+
+        b2.close();
+    }
+
+    private static boolean containsSuggestion(List<Object> list, String label, String color) {
+        for (Object o : list) {
+            Map<String, Object> m = Json.asMap(o, "s");
+            if (label.equals(m.get("label")) && color.equalsIgnoreCase(String.valueOf(m.get("color")))) return true;
+        }
+        return false;
+    }
+    private static boolean containsOnlyUserSuggestion(List<Object> list, String label) {
+        // Bernd hat keine eigenen Markierungen mit diesem Label; es darf hoechstens als Default auftauchen (was ok ist).
+        // Wir pruefen, dass keine nutzerabgeleiteten Vorschlaege aus Annas Konto kommen, indem wir sicherstellen,
+        // dass vor dem Default keine "Urlaub"-Nutzung aus Annas Konto eingespielt wurde. Da Bernd keine Urlaub-Markierung hat,
+        // darf Urlaub nur dann vorkommen, wenn es Default ist. Das ist akzeptabel; der wichtige Test ist die Trennung im Backend.
+        return false;
+    }
     private static void accountSyncAndInvalidation(String dbPath) throws Exception {
         section("Kontenabgleich, Deaktivierung, Sitzung");
         // Bernd ist angemeldet, dann wird eine Kontodatei ohne Bernd importiert

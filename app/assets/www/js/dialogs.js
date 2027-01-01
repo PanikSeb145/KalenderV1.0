@@ -60,7 +60,7 @@
     var bodyHtml =
       '<div id="ev-error" hidden></div>' +
       '<div class="field">' +
-        '<label class="label" for="ev-title">Titel <span class="opt">· Pflicht</span></label>' +
+        '<label class="label" for="ev-title">Titel <span class="opt">(Pflicht)</span></label>' +
         '<input class="input" id="ev-title" type="text" maxlength="120" placeholder="z. B. Zahnarzttermin" autocomplete="off" value="' + esc(editing ? ev.title : '') + '" data-testid="event-title">' +
       '</div>' +
       '<div class="field">' +
@@ -69,11 +69,20 @@
       '</div>' +
       '<div class="set-row" style="padding:6px 0 8px">' +
         '<div><div class="set-row-title">Ganztägig</div><div class="set-row-desc">Termin ohne Uhrzeit für den ganzen Tag</div></div>' +
-        '<label class="switch"><input type="checkbox" id="ev-allday" data-testid="event-allday"' + (editing && ev.allDay ? ' checked' : '') + '><span class="switch-track"></span></label>' +
+        '<label class="switch"><input type="checkbox" id="ev-allday" aria-label="Ganztägig" data-testid="event-allday"' + (editing && ev.allDay ? ' checked' : '') + '><span class="switch-track"></span></label>' +
       '</div>' +
       '<div class="form-row-2" id="ev-time-row">' +
         '<div class="field"><label class="label" for="ev-start">Beginn</label><input class="input" id="ev-start" type="time" value="' + esc(editing && ev.startTime ? ev.startTime : '09:00') + '" data-testid="event-start"></div>' +
         '<div class="field"><label class="label" for="ev-end">Ende</label><input class="input" id="ev-end" type="time" value="' + esc(editing && ev.endTime ? ev.endTime : '10:00') + '" data-testid="event-end"></div>' +
+      '</div>' +
+      '<div class="field" id="ev-duration-wrap">' +
+        '<span class="label">Dauer-Schnellwahl</span>' +
+        '<div class="duration-chips" data-testid="event-duration-chips">' +
+          '<button type="button" class="chip duration-chip" data-minutes="30" data-testid="event-duration-30">30 Min.</button>' +
+          '<button type="button" class="chip duration-chip" data-minutes="60" data-testid="event-duration-60">1 Std.</button>' +
+          '<button type="button" class="chip duration-chip" data-minutes="90" data-testid="event-duration-90">1,5 Std.</button>' +
+          '<button type="button" class="chip duration-chip" data-minutes="120" data-testid="event-duration-120">2 Std.</button>' +
+        '</div>' +
       '</div>' +
       '<div class="field">' +
         '<label class="label" for="ev-reminder">Erinnerung</label>' +
@@ -85,11 +94,12 @@
         '<div class="color-selected-row"><span class="color-selected-dot" id="ev-color-dot" style="background:' + esc(initialColor || '#4F6BED') + '"></span><span id="ev-color-text">' + (initialColor ? esc(initialColor) : 'Standardfarbe des Kontos') + '</span></div>' +
       '</div>' +
       '<div class="field" style="margin-bottom:4px">' +
-        '<label class="label" for="ev-note">Notiz zum Termin <span class="opt">· optional</span></label>' +
+        '<label class="label" for="ev-note">Notiz zum Termin <span class="opt">(optional)</span></label>' +
         '<textarea class="textarea" id="ev-note" maxlength="2000" rows="2" placeholder="z. B. Ort, Telefonnummer oder Vorbereitung" style="min-height:72px" data-testid="event-note">' + esc(editing ? ev.note : '') + '</textarea>' +
       '</div>';
 
-    var footerHtml = (editing ? '<button type="button" class="btn btn-outline-danger" id="ev-delete" data-testid="event-delete" style="margin-right:auto">' + K.icon('trash', 17) + ' Löschen</button>' : '') +
+    var footerHtml = (editing ? '<button type="button" class="btn btn-outline-danger" id="ev-delete" data-testid="event-delete">' + K.icon('trash', 17) + ' Löschen</button>' : '') +
+      (editing ? '<button type="button" class="btn btn-secondary" id="ev-duplicate" data-testid="event-duplicate">' + K.icon('copy', 17) + ' Duplizieren</button>' : '') +
       '<button type="button" class="btn btn-secondary" data-role="close" data-testid="event-cancel">Abbrechen</button>' +
       '<button type="button" class="btn btn-primary" id="ev-save" data-testid="event-save">' + (editing ? 'Speichern' : 'Termin anlegen') + '</button>';
 
@@ -107,6 +117,7 @@
     var dateEl = body.querySelector('#ev-date');
     var allDayEl = body.querySelector('#ev-allday');
     var timeRow = body.querySelector('#ev-time-row');
+    var durationWrap = body.querySelector('#ev-duration-wrap');
     var startEl = body.querySelector('#ev-start');
     var endEl = body.querySelector('#ev-end');
     var reminderEl = body.querySelector('#ev-reminder');
@@ -114,6 +125,7 @@
     var errBox = body.querySelector('#ev-error');
     var saveBtn = m.layer.querySelector('#ev-save');
     var delBtn = m.layer.querySelector('#ev-delete');
+    var dupBtn = m.layer.querySelector('#ev-duplicate');
     var colorDot = body.querySelector('#ev-color-dot');
     var colorText = body.querySelector('#ev-color-text');
     var saveIdle = saveBtn.innerHTML;
@@ -123,13 +135,71 @@
       colorText.textContent = c ? c : 'Standardfarbe des Kontos';
     });
 
+    function toMin(t) {
+      if (!TIME_RE.test(t || '')) return NaN;
+      var p = t.split(':');
+      return Number(p[0]) * 60 + Number(p[1]);
+    }
+    function fromMin(mins) {
+      mins = Math.max(0, Math.min(23 * 60 + 59, mins));
+      var h = Math.floor(mins / 60);
+      var mm = mins % 60;
+      return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
+    }
+    function currentDuration() {
+      var s = toMin((startEl.value || '').slice(0, 5));
+      var e = toMin((endEl.value || '').slice(0, 5));
+      if (!isNaN(s) && !isNaN(e) && e > s) return e - s;
+      return 60;
+    }
+
+    var lastStart = (startEl.value || '').slice(0, 5);
+    var endManuallySet = false;
+
     function applyAllDay() {
       var on = !!allDayEl.checked;
       timeRow.hidden = on;
       timeRow.style.display = on ? 'none' : '';
+      durationWrap.hidden = on;
+      durationWrap.style.display = on ? 'none' : '';
     }
-    allDayEl.addEventListener('change', applyAllDay);
+    allDayEl.addEventListener('change', function () {
+      applyAllDay();
+      endManuallySet = false;
+    });
     applyAllDay();
+
+    startEl.addEventListener('change', function () {
+      var sNew = (startEl.value || '').slice(0, 5);
+      var sOld = lastStart;
+      if (!TIME_RE.test(sNew)) { lastStart = sNew; return; }
+      var sOldM = toMin(sOld);
+      var eOldM = toMin((endEl.value || '').slice(0, 5));
+      var sNewM = toMin(sNew);
+      var dur = (!isNaN(sOldM) && !isNaN(eOldM) && eOldM > sOldM) ? (eOldM - sOldM) : 60;
+      // Dauer beibehalten; wenn Endzeit ungueltig/<= Start war, ebenfalls auf Start+Dur setzen.
+      endEl.value = fromMin(sNewM + dur);
+      endManuallySet = false;
+      lastStart = sNew;
+    });
+    endEl.addEventListener('input', function () { endManuallySet = true; });
+    endEl.addEventListener('change', function () { endManuallySet = true; });
+
+    var chips = body.querySelectorAll('.duration-chip[data-minutes]');
+    for (var ci = 0; ci < chips.length; ci++) {
+      chips[ci].addEventListener('click', function () {
+        var mins = Number(this.getAttribute('data-minutes'));
+        var s = (startEl.value || '').slice(0, 5);
+        if (!TIME_RE.test(s)) {
+          inlineError(errBox, 'Bitte zuerst eine gültige Startzeit angeben.');
+          startEl.focus();
+          return;
+        }
+        endEl.value = fromMin(toMin(s) + mins);
+        endManuallySet = false;
+        inlineError(errBox, '');
+      });
+    }
 
     titleEl.addEventListener('input', function () { titleEl.classList.remove('is-invalid'); inlineError(errBox, ''); });
 
@@ -169,6 +239,26 @@
       });
     });
 
+    if (dupBtn) {
+      dupBtn.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        var copy = {
+          title: titleEl.value.trim(),
+          date: dateEl.value,
+          allDay: !!allDayEl.checked,
+          startTime: (startEl.value || '').slice(0, 5),
+          endTime: (endEl.value || '').slice(0, 5),
+          color: picker.get() || '',
+          note: noteEl.value,
+          reminder: Number(reminderEl.value)
+        };
+        var onSaved = opts.onSaved;
+        // Neuen Dialog zuerst oeffnen, dann alten schliessen (verhindert DOM-Luecke / Timeout im E2E).
+        openEventDialog({ event: null, date: copy.date, preset: copy, onSaved: onSaved });
+        m.close();
+      });
+    }
+
     if (delBtn) {
       delBtn.addEventListener('click', function () {
         confirmDelete('Termin löschen?', 'Der Termin „' + ev.title + '“ wird dauerhaft gelöscht.').then(function (ok) {
@@ -185,6 +275,27 @@
         });
       });
     }
+
+    // Falls als Duplikat geöffnet: Felder aus Preset übernehmen.
+    if (!editing && opts.preset) {
+      var p = opts.preset;
+      if (p.title) titleEl.value = p.title;
+      if (p.date) dateEl.value = p.date;
+      allDayEl.checked = !!p.allDay;
+      if (p.startTime) startEl.value = p.startTime;
+      if (p.endTime) endEl.value = p.endTime;
+      if (typeof p.reminder === 'number' && [-1,0,10,15,30,60].indexOf(p.reminder) >= 0) reminderEl.value = String(p.reminder);
+      if (p.note) noteEl.value = p.note;
+      if (p.color) {
+        picker.set(p.color);
+        colorDot.style.background = p.color;
+        colorText.textContent = p.color;
+      }
+      applyAllDay();
+      lastStart = (startEl.value || '').slice(0, 5);
+      endManuallySet = false;
+    }
+
     return m;
   }
 
@@ -299,8 +410,12 @@
       '<div id="mk-error" hidden></div>' +
       (!isMulti ? '' : '<div class="multi-banner">' + K.icon('check-square', 18) + '<span>' + dates.length + ' Tage ausgewählt: ' + esc(dates.slice(0, 4).map(function (d) { return U.formatDayShort(d); }).join(', ')) + (dates.length > 4 ? ' …' : '') + '</span></div>') +
       '<div class="field">' +
-        '<label class="label" for="mk-label">Bezeichnung <span class="opt">· Pflicht, max. 40 Zeichen</span></label>' +
+        '<label class="label" for="mk-label">Bezeichnung <span class="opt">(Pflicht, max. 40 Zeichen)</span></label>' +
         '<input class="input" id="mk-label" type="text" maxlength="40" placeholder="z. B. Urlaub, Klausur, Feiertag" autocomplete="off" value="' + esc(editing ? marking.label : '') + '" data-testid="marking-label">' +
+        '<div class="marking-presets-wrap" style="margin-top:10px">' +
+          '<div class="form-hint" style="margin:0 0 8px">Schnellauswahl</div>' +
+          '<div class="marking-presets" id="mk-presets" data-testid="marking-presets"></div>' +
+        '</div>' +
       '</div>' +
       '<div class="field">' +
         '<span class="label">Farbe</span>' +
@@ -340,6 +455,47 @@
     }
     var picker = K.ui.bindColorGrid(body.querySelector('#mk-colors'), initialColor, false, paintPreview);
     paintPreview(picker.get());
+
+    (function loadPresets() {
+      var box = body.querySelector('#mk-presets');
+      if (!box) return;
+      function renderPresets(list) {
+        box.innerHTML = '';
+        for (var i = 0; i < list.length && i < 8; i++) {
+          var p = list[i] || {};
+          var label = String(p.label || '').trim();
+          var color = U.normHex(p.color) || '';
+          if (!label || !color) continue;
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'preset-chip';
+          btn.setAttribute('data-testid', 'marking-preset-' + i);
+          btn.innerHTML = '<span class="preset-dot" style="background:' + esc(color) + '"></span><span>' + esc(label) + '</span>';
+          btn.addEventListener('click', (function (pl, pc) {
+            return function () {
+              labelEl.value = pl;
+              labelEl.classList.remove('is-invalid');
+              inlineError(errBox, '');
+              picker.set(pc);
+              paintPreview(pc);
+              try { labelEl.focus(); } catch (e) { /* egal */ }
+            };
+          })(label, color));
+          box.appendChild(btn);
+        }
+      }
+      var fallback = [
+        { label: 'Urlaub', color: '#22C55E' },
+        { label: 'Geburtstag', color: '#EC4899' },
+        { label: 'Feiertag', color: '#14B8A6' },
+        { label: 'Homeoffice', color: '#0EA5E9' },
+        { label: 'Wichtig', color: '#EF4444' }
+      ];
+      K.rpc('marking.suggestions', {}).then(function (res) {
+        var list = (res && res.suggestions && res.suggestions.length) ? res.suggestions : fallback;
+        renderPresets(list);
+      }, function () { renderPresets(fallback); });
+    })();
     labelEl.addEventListener('input', function () {
       labelEl.classList.remove('is-invalid');
       inlineError(errBox, '');

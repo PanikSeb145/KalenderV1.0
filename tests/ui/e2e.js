@@ -860,6 +860,98 @@ const { Runner, dateInfo, dayCell, shot, rpc, text, count, waitToast, waitToasts
     assert(res.ok && res.data.events.length === 2 && res.data.notes.length === 1 && res.data.markings.length === 3, 'Annas Daten im Zeitraum falsch: ' + JSON.stringify(res.ok ? { e: res.data.events.length, n: res.data.notes.length, m: res.data.markings.length } : res));
   });
 
+
+  r.section('V1.1 Features');
+  await r.step('Startseite: Heute-Karte und klickbarer Mini-Kalender (read-only)', async () => {
+    await gotoNav(page, 'home');
+    await page.waitForSelector('[data-testid="home-today"]');
+    assert(await count(page, '#content [data-edit]') === 0, 'Startseite enthält editierbare Elemente');
+    assert(await count(page, '#content [data-add], #content [data-delete], #content [data-cell-date], #content input, #content textarea') === 0, 'Startseite enthält unerlaubte Formular/Editor-Elemente');
+    const todayCell = page.locator('[data-goto-date="' + info.today + '"]').first();
+    assert(await todayCell.count() > 0, 'Heute-Zelle im Mini-Kalender fehlt');
+    await todayCell.click();
+    await page.waitForSelector('[data-testid="day-view"]');
+    await gotoNav(page, 'home');
+    await page.waitForSelector('[data-testid="home-today"]');
+  });
+
+  await r.step('Termin: Dauerchips, Endzeit-Mitführung und Duplizieren', async () => {
+    await gotoNav(page, 'calendar');
+    await page.click('[data-testid="view-day"]');
+    await page.waitForSelector('[data-testid="day-view"]');
+    await page.click('[data-testid="fab-add"]');
+    await page.waitForSelector('[data-testid="action-sheet"]');
+    await page.click('[data-testid="fab-event"]');
+    await page.waitForSelector('[data-testid="event-dialog"]');
+    await page.fill('[data-testid="event-title"]', 'V11 Dauer');
+    await page.fill('[data-testid="event-start"]', '09:00');
+    await page.fill('[data-testid="event-end"]', '10:00');
+    await page.fill('[data-testid="event-start"]', '10:00');
+    assert(await page.inputValue('[data-testid="event-end"]') === '11:00', 'Endzeit wurde bei Startänderung nicht mitgeführt');
+    assert(await page.locator('[data-testid="event-duration-chips"]').isVisible(), 'Dauerchips fehlen');
+    await page.click('[data-testid="event-duration-30"]');
+    assert(await page.inputValue('[data-testid="event-end"]') === '10:30', '30-Min-Chip setzt Endzeit nicht korrekt');
+    await page.click('[data-testid="event-save"]');
+    await waitToast(page, 'Termin gespeichert.');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="event-dialog"]'));
+    await clearToasts();
+    const v11Row = page.locator('[data-testid="day-view"] [data-testid="events-list"] [data-item="event"]', { hasText: 'V11 Dauer' }).first();
+    await v11Row.waitFor({ state: 'visible', timeout: 10000 });
+    await v11Row.locator('[data-edit="event"]').first().click();
+    await page.waitForSelector('[data-testid="event-dialog"]');
+    assert(await page.locator('[data-testid="event-duplicate"]').isVisible(), 'Duplizieren fehlt');
+    await page.click('[data-testid="event-duplicate"]');
+    await page.waitForSelector('[data-testid="event-dialog"]');
+    assert(await page.inputValue('[data-testid="event-title"]') === 'V11 Dauer', 'Duplikat-Titel nicht übernommen');
+    await page.fill('[data-testid="event-title"]', 'V11 Dauer Kopie');
+    await page.click('[data-testid="event-save"]');
+    await waitToast(page, 'Termin gespeichert.');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="event-dialog"]'));
+    await clearToasts();
+  });
+
+  await r.step('Markierung: Schnellvorschläge', async () => {
+    await page.click('[data-testid="fab-add"]');
+    await page.waitForSelector('[data-testid="action-sheet"]');
+    await page.click('[data-testid="fab-marking"]');
+    await page.waitForSelector('[data-testid="marking-dialog"]');
+    await page.waitForSelector('[data-testid="marking-presets"]');
+    const presetCount = await count(page, '[data-testid="marking-presets"] .preset-chip');
+    assert(presetCount >= 1, 'Keine Markierungsvorschläge angezeigt');
+    await page.click('[data-testid="marking-presets"] .preset-chip:first-child');
+    const label = await page.inputValue('[data-testid="marking-label"]');
+    assert(label.length > 0, 'Preset hat Bezeichnung nicht übernommen');
+    await page.click('[data-testid="marking-dialog"] [data-testid="marking-cancel"]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="marking-dialog"]'));
+  });
+
+  await r.step('Suche: Filterchips und Treffer-Hervorhebung', async () => {
+    await gotoNav(page, 'search');
+    await page.waitForSelector('[data-testid="search-input"]');
+    assert(await page.locator('[data-testid="search-filter-all"]').isVisible(), 'Filter Alle fehlt');
+    assert(await page.locator('[data-testid="search-filter-events"]').isVisible(), 'Filter Termine fehlt');
+    assert(await page.locator('[data-testid="search-filter-notes"]').isVisible(), 'Filter Notizen fehlt');
+    assert(await page.locator('[data-testid="search-filter-markings"]').isVisible(), 'Filter Markierungen fehlt');
+    await page.fill('[data-testid="search-input"]', 'V11');
+    await page.waitForTimeout(400);
+    await page.waitForSelector('[data-testid="search-results"] .search-result');
+    assert(await count(page, 'mark.search-hit') >= 1, 'Treffer-Hervorhebung fehlt');
+    await page.click('[data-testid="search-filter-events"]');
+    await page.waitForTimeout(400);
+    assert(await count(page, '[data-testid^="search-result-note-"]') === 0, 'Notiz-Treffer trotz Termin-Filter angezeigt');
+  });
+
+  await r.step('Einstellungen: ICS-Export und Kontodatei-Import-Dialog', async () => {
+    await gotoNav(page, 'settings');
+    await page.waitForSelector('[data-testid="ics-export"]');
+    await page.click('[data-testid="ics-export"]');
+    await page.waitForTimeout(500);
+    await page.waitForSelector('[data-testid="settings-import-accounts"]');
+    await page.click('[data-testid="settings-import-accounts"]');
+    await page.waitForSelector('[data-testid="account-import-modal"]');
+    await page.click('[data-testid="account-import-modal"] [data-testid="modal-close"]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="account-import-modal"]'));
+  });
   // ============================================================ Abschluss
   r.section('Ergebnis Phase 1');
   const failed = r.failures;

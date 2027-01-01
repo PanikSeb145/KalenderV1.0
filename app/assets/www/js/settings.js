@@ -56,7 +56,7 @@
       '<div class="swatch-row" id="set-accent-row">';
     for (var i = 0; i < K.ui.PALETTE.length; i++) {
       var c = K.ui.PALETTE[i];
-      h += '<button type="button" class="swatch-btn' + (accent === c ? ' is-active' : '') + '" style="background:' + c + '" data-accent="' + c + '" aria-label="Akzentfarbe ' + c + '" aria-pressed="' + (accent === c ? 'true' : 'false') + '" data-testid="set-accent-' + c.replace('#', '').toLowerCase() + '"></button>';
+      h += '<button type="button" class="swatch-btn' + (accent === c ? ' is-active' : '') + '" style="background:' + c + '" data-accent="' + c + '" aria-label="Akzentfarbe ' + accentName(c) + ' (' + c + ')" aria-pressed="' + (accent === c ? 'true' : 'false') + '" data-testid="set-accent-' + c.replace('#', '').toLowerCase() + '"></button>';
     }
     h += '<label class="swatch-custom' + (customActive ? ' is-active' : '') + '" id="set-accent-custom-wrap" title="Eigene Akzentfarbe" style="' + (customActive ? 'background:' + accent + ';border-color:transparent' : '') + '">' +
       '<input type="color" id="set-accent-custom" value="' + esc(accent.toLowerCase()) + '" aria-label="Eigene Akzentfarbe wählen" data-testid="set-accent-custom"></label>';
@@ -82,7 +82,7 @@
     h += '<div class="section-title">Erinnerungen</div><div class="card settings-card">';
     h += '<div class="set-row">' +
       '<div class="grow"><div class="set-row-title">Benachrichtigungen</div><div class="set-row-desc">Lokale Erinnerungen für Termine mit Erinnerungszeit – auch bei geschlossener App.</div></div>' +
-      '<label class="switch"><input type="checkbox" id="set-notifications" data-testid="set-notifications"' + (Number(s.notifications) ? ' checked' : '') + '><span class="switch-track"></span></label>' +
+      '<label class="switch"><input type="checkbox" id="set-notifications" aria-label="Erinnerungen aktiv" data-testid="set-notifications"' + (Number(s.notifications) ? ' checked' : '') + '><span class="switch-track"></span></label>' +
       '</div>';
     var remOpts = [[0, 'Zum Termin (Startzeit)'], [10, '10 Minuten vorher'], [15, '15 Minuten vorher'], [30, '30 Minuten vorher'], [60, '1 Stunde vorher']];
     var remHtml = '';
@@ -104,6 +104,7 @@
       '</div>';
     h += '<div class="form-hint" style="margin:-2px 0 10px">Angemeldet seit ' + esc(U.formatTimestamp(u.lastLoginAt || U.todayIso())) + ' · Konto erstellt ' + esc(U.formatTimestamp(u.createdAt)) + '</div>';
     h += '<div class="settings-actions">' +
+      '<button type="button" class="btn btn-outline btn-block" id="set-import-accounts" data-testid="settings-import-accounts">' + K.icon('upload', 18) + ' Kontodatei importieren</button>' +
       '<button type="button" class="btn btn-outline btn-block" id="set-switch" data-testid="settings-switch">' + K.icon('users', 18) + ' Konto wechseln</button>' +
       '<button type="button" class="btn btn-outline-danger btn-block" id="set-logout" data-testid="settings-logout">' + K.icon('logout', 18) + ' Abmelden</button>' +
       '</div></div>';
@@ -114,11 +115,12 @@
       '<div class="stack">' +
       '<button type="button" class="btn btn-outline btn-block" id="backup-export" data-testid="backup-export" style="justify-content:flex-start">' + K.icon('download', 18) + ' Backup exportieren</button>' +
       '<button type="button" class="btn btn-outline btn-block" id="backup-import-open" data-testid="backup-import-open" style="justify-content:flex-start">' + K.icon('upload', 18) + ' Backup importieren</button>' +
+      '<button type="button" class="btn btn-outline btn-block" id="ics-export" data-testid="ics-export" style="justify-content:flex-start">' + K.icon('calendar', 18) + ' Termine als ICS exportieren (.ics)</button>' +
       '</div></div></div>';
 
     // ---- Über
     h += '<div class="section-title">Über</div><div class="card settings-card">';
-    h += '<div class="about-box"><div class="logo-mark" data-logo></div><div><div class="about-name">KalenderV1.0</div><div class="about-ver">Version ' + esc(info.version || '1.0.0') + ' · Datenmodell v' + esc(info.dataModelVersion || 1) + '</div></div></div>';
+    h += '<div class="about-box"><div class="logo-mark" data-logo></div><div><div class="about-name">KalenderV1.1</div><div class="about-ver">Version ' + esc(info.version || '1.1.0') + ' · Datenmodell v' + esc(info.dataModelVersion || 1) + '</div></div></div>';
     h += '<p class="about-text">Dein persönlicher Offline-Kalender: Termine, Notizen und farbige Markierungen – übersichtlich in Monats-, Wochen- und Tagesansicht. Alle Daten bleiben lokal in einer SQLite-Datenbank auf diesem Gerät. Keine Cloud, kein Konto, keine Internetberechtigung.</p>';
     h += '<div class="stack" style="padding-bottom:10px">' +
       '<button type="button" class="btn btn-ghost" id="about-github" data-testid="about-github" style="justify-content:flex-start">' + K.icon('github', 18) + ' Projekt auf GitHub</button>' +
@@ -234,6 +236,14 @@
 
   // ---------------------------------------------------------------- Render & Binden
 
+  var ACCENT_NAMES = {
+    '#4F6BED': 'Indigo', '#3B82F6': 'Blau', '#0EA5E9': 'Hellblau', '#14B8A6': 'Türkis',
+    '#22C55E': 'Grün', '#84CC16': 'Hellgrün', '#EAB308': 'Gelb', '#F59E0B': 'Orange',
+    '#F97316': 'Aprikose', '#EF4444': 'Rot', '#EC4899': 'Pink', '#A855F7': 'Violett',
+    '#8B5CF6': 'Lila', '#64748B': 'Grau', '#78716C': 'Braungrau'
+  };
+  function accentName(hex){ var n = ACCENT_NAMES[String(hex||'').toUpperCase()]; return n || 'Benutzerdefiniert'; }
+
   settings.render = function (content) {
     var s = cur(), u = K.state.user || {};
     var info = K.bridge.appInfo();
@@ -296,7 +306,9 @@
     // Standardansicht
     K.ui.bindSeg(content.querySelector('#set-defaultview-seg .seg'), function (value) {
       save({ defaultView: value }, 'Standardansicht gespeichert.').then(function () {
-        U.storeSet('kv1.lastView', value);
+        var u = (K.state && K.state.user && (K.state.user.username || K.state.user.displayName)) || '';
+        var key = 'kv1.lastView.' + String(u).toLowerCase().replace(/[^a-z0-9._-]/g, '_');
+        U.storeSet(key || 'kv1.lastView.anon', value);
         K.state.view = value;
         K.renderTopbar();
       }, onErr);
@@ -330,6 +342,27 @@
     });
 
     // Konto
+    var importAcc = content.querySelector('#set-import-accounts');
+    if (importAcc) importAcc.addEventListener('click', function () {
+      K.accountImportModal(function () {
+        K.rpc('auth.status').then(function (st) {
+          if (st && st.signedIn && st.user) {
+            K.state.user = st.user;
+            if (st.settings) K.state.settings = st.settings;
+            K.ui.toast('Kontodatei importiert. Dein Konto ist weiterhin aktiv.', 'success');
+            K.settings.render(content);
+          } else {
+            K.state.user = null;
+            K.ui.closeAllModals();
+            try { K.bridge.syncReminders([]).catch(function () {}); } catch (e) { /* egal */ }
+            K.renderLogin('Dein Konto wurde über die Kontodatei deaktiviert. Bitte melde dich erneut an.');
+          }
+        }, function (e) {
+          K.ui.toast(K.errMsg(e), 'error');
+        });
+      });
+    });
+
     content.querySelector('#set-switch').addEventListener('click', function () {
       K.ui.confirm({
         title: 'Konto wechseln?', icon: 'users', confirmLabel: 'Konto wechseln',
@@ -346,6 +379,23 @@
     // Backup
     content.querySelector('#backup-export').addEventListener('click', exportBackup);
     content.querySelector('#backup-import-open').addEventListener('click', function () { openBackupImportModal(); });
+    var icsBtn = content.querySelector('#ics-export');
+    if (icsBtn) icsBtn.addEventListener('click', function () {
+      icsBtn.disabled = true;
+      K.rpc('ics.export', {}).then(function (res) {
+        var filename = res.filename || ('kalender-termine-' + ((K.state.user && K.state.user.username) || 'benutzer') + '-' + K.util.todayIso() + '.ics');
+        var mime = res.mime || 'text/calendar';
+        var contentText = res.content || '';
+        return K.bridge.saveTextFile(filename, mime, contentText).then(function (r) {
+          icsBtn.disabled = false;
+          if (r && r.cancelled) return;
+          K.ui.toast('ICS-Export gespeichert (' + Number(res.count || 0) + ' Termine).', 'success');
+        });
+      }, function (e) {
+        icsBtn.disabled = false;
+        K.ui.toast(K.errMsg(e), 'error');
+      });
+    });
 
     // Über
     content.querySelector('#about-github').addEventListener('click', function () {

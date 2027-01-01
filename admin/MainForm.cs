@@ -65,7 +65,7 @@ namespace KalenderAdmin
             this.store = store;
             ClientSize = new Size(1140, 760);
             StartPosition = FormStartPosition.Manual;
-            Text = "KalenderV1.0 Admin";
+            Text = "KalenderV1.1 Admin";
             BackColor = Ui.Bg;
             Font = Ui.F(9.5f, false);
             // DPI-Skalierung und Fenstergroesse werden in OnLoad manuell gesetzt (siehe ApplyDpiLayout),
@@ -211,7 +211,7 @@ namespace KalenderAdmin
             };
             header.Controls.Add(logo);
 
-            header.Controls.Add(Ui.Label("KalenderV1.0 Admin", 68, 9, 360, 27, Ui.F(14f, true), Ui.TextCol, ContentAlignment.MiddleLeft));
+            header.Controls.Add(Ui.Label("KalenderV1.1 Admin", 68, 9, 360, 27, Ui.F(14f, true), Ui.TextCol, ContentAlignment.MiddleLeft));
             lblHeaderSub = Ui.Label("Lokale Kontoverwaltung · offline", 69, 36, 480, 18, Ui.F(8.8f, false), Ui.Muted, ContentAlignment.MiddleLeft);
             header.Controls.Add(lblHeaderSub);
 
@@ -254,7 +254,7 @@ namespace KalenderAdmin
             setupCard = Ui.NewCard(0, 0, 500, 448);
             setupPanel.Controls.Add(setupCard);
 
-            setupCard.Controls.Add(Ui.Label("Willkommen bei KalenderV1.0 Admin", 32, 28, 436, 30, Ui.F(16f, true), Ui.TextCol, ContentAlignment.MiddleLeft));
+            setupCard.Controls.Add(Ui.Label("Willkommen bei KalenderV1.1 Admin", 32, 28, 436, 30, Ui.F(16f, true), Ui.TextCol, ContentAlignment.MiddleLeft));
             setupCard.Controls.Add(Ui.Label("Richte zuerst das lokale Admin-Passwort ein. Es schützt die Kontoverwaltung auf diesem PC, wird als PBKDF2-Hash gespeichert und verlässt deinen Computer nie.", 32, 64, 436, 58, Ui.F(9.3f, false), Ui.Muted, ContentAlignment.TopLeft));
             setupCard.Controls.Add(Ui.Label("Admin-Passwort (mind. 8 Zeichen)", 32, 134, 436, 20, Ui.F(9f, true), Ui.TextCol, ContentAlignment.MiddleLeft));
             txtSetupPw = Ui.Input(32, 156, 436, 34, true);
@@ -492,7 +492,7 @@ namespace KalenderAdmin
             sidebar.Width = SidebarW;
             sidebar.BackColor = Ui.Sidebar;
 
-            sidebar.Controls.Add(Ui.Label("KalenderV1.0", 22, 20, 180, 28, Ui.F(13f, true), Color.White, ContentAlignment.MiddleLeft));
+            sidebar.Controls.Add(Ui.Label("KalenderV1.1", 22, 20, 180, 28, Ui.F(13f, true), Color.White, ContentAlignment.MiddleLeft));
             sidebar.Controls.Add(Ui.Label("ADMIN-KONSOLE", 23, 48, 180, 16, Ui.F(7.6f, true), Ui.SidebarMuted, ContentAlignment.MiddleLeft));
             Panel sep = new Panel();
             sep.Location = new Point(22, 82);
@@ -521,7 +521,8 @@ namespace KalenderAdmin
                 b.Font = Ui.F(10f, false);
                 b.TextAlign = ContentAlignment.MiddleLeft;
                 b.Cursor = Cursors.Hand;
-                b.TabStop = false;
+                b.TabStop = true;
+                b.TabIndex = 10 + i;
                 b.Click += delegate { ShowPage(idx); };
                 b.MouseEnter += delegate { if (currentPage != idx) b.BackColor = Ui.SidebarHover; };
                 b.MouseLeave += delegate { if (currentPage != idx) b.BackColor = Ui.Sidebar; };
@@ -530,7 +531,7 @@ namespace KalenderAdmin
             }
             navIndicator.BringToFront();
 
-            lblSidebarFooter = Ui.Label("Version 1.0.0\nDaten bleiben lokal auf diesem PC.", 22, 500, 180, 44, Ui.F(8f, false), Ui.SidebarMuted, ContentAlignment.BottomLeft);
+            lblSidebarFooter = Ui.Label("Version 1.1.0\nDaten bleiben lokal auf diesem PC.", 22, 500, 180, 44, Ui.F(8f, false), Ui.SidebarMuted, ContentAlignment.BottomLeft);
             sidebar.Resize += delegate
             {
                 lblSidebarFooter.Location = new Point(Ui.S(22), Math.Max(Ui.S(330), sidebar.ClientSize.Height - Ui.S(62)));
@@ -553,6 +554,27 @@ namespace KalenderAdmin
             shellPanel.Controls.Add(pageHost);
             shellPanel.Controls.Add(sidebar);
             contentHost.Controls.Add(shellPanel);
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (store != null && currentPage >= 0)
+            {
+                if (keyData == (Keys.Control | Keys.D1)) { ShowPage(0); return true; }
+                if (keyData == (Keys.Control | Keys.D2)) { ShowPage(1); return true; }
+                if (keyData == (Keys.Control | Keys.D3)) { ShowPage(2); return true; }
+                if (keyData == (Keys.Control | Keys.D4)) { ShowPage(3); return true; }
+                if (keyData == Keys.F5) {
+                    if (currentPage == 0) RefreshOverview();
+                    else if (currentPage == 1) RefreshAccountsList();
+                    else if (currentPage == 2) RefreshQr();
+                    else if (currentPage == 3) RefreshActivity();
+                    return true;
+                }
+                if (keyData == (Keys.Control | Keys.N) && currentPage == 1) { NewAccount(); return true; }
+                if (keyData == (Keys.Control | Keys.F) && currentPage == 1 && txtSearchAccounts != null) { txtSearchAccounts.Focus(); txtSearchAccounts.SelectAll(); return true; }
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void ShowPage(int page)

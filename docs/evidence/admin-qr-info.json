@@ -1,6 +1,6 @@
 [
   {
-    "url": "https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.0.apk",
+    "url": "https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.1.apk",
     "bytes": 85,
     "version": 6,
     "size": 41,
@@ -16,7 +16,7 @@
     "png": "QR-short.png"
   },
   {
-    "url": "https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.0.0/KalenderV1.0.apk?source=qr&campaign=print&medium=poster&extra=0123456789abcdef0123456789abcdefghijklmnopqrstuv",
+    "url": "https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.1.0/KalenderV1.1.apk?source=qr&campaign=print&medium=poster&extra=0123456789abcdef0123456789abcdefghijklmnopqrstuv",
     "bytes": 179,
     "version": 9,
     "size": 53,
@@ -24,11 +24,11 @@
     "png": "QR-long.png"
   },
   {
-    "url": "https://example.de/downloads/kalender/KalenderV1.0.apk?source=qr&campaign=print&medium=poster&token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "url": "https://example.de/downloads/kalender/KalenderV1.1.apk?source=qr&campaign=print&medium=poster&token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "bytes": 200,
     "version": 10,
     "size": 57,
-    "mask": 1,
+    "mask": 6,
     "png": "QR-v10.png"
   }
 ]

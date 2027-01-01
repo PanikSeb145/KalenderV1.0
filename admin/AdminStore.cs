@@ -64,6 +64,8 @@ namespace KalenderAdmin
         public string AdminPasswordChangedAt = "";
         public string ApkUrl = AdminStore.DefaultApkUrl;
         public string RepoUrl = AdminStore.DefaultRepoUrl;
+        public string LastAccountsExportAt = "";
+        public bool AccountsDirty = false;
         public List<AdminAccount> Accounts = new List<AdminAccount>();
         public Dictionary<string, UsageRecord> Usage = new Dictionary<string, UsageRecord>();
         public List<ActivityEntry> Activity = new List<ActivityEntry>();
@@ -77,11 +79,11 @@ namespace KalenderAdmin
     {
         public const string Format = "kalender-admin";
         public const int Version = 1;
-        public const string DefaultApkUrl = "https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.0.apk";
+        public const string DefaultApkUrl = "https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.1.apk";
         public const string DefaultRepoUrl = "https://github.com/PanikSeb145/KalenderV1.0";
         public const int MaxActivity = 300;
         public const int MaxQrUrlBytes = 213;
-        public const string AppVersion = "1.0.0";
+        public const string AppVersion = "1.1.0";
 
         private static readonly Regex UsernameRe = new Regex("^[A-Za-z0-9._-]{3,24}$", RegexOptions.Compiled);
         private static readonly Regex HexColorRe = new Regex("^#[0-9A-Fa-f]{6}$", RegexOptions.Compiled);
@@ -120,10 +122,54 @@ namespace KalenderAdmin
 
         public static AdminStore Load(string path)
         {
-            if (!File.Exists(path)) return new AdminStore(path, new AdminData());
+            if (!File.Exists(path))
+            {
+                // Falls Hauptdatei fehlt, versuche eine vorhandene Sicherung wiederherzustellen.
+                string bakMissing = path + ".bak";
+                string replMissing = path + ".replacebak";
+                if (File.Exists(replMissing)) return LoadRecovered(path, replMissing);
+                if (File.Exists(bakMissing)) return LoadRecovered(path, bakMissing);
+                return new AdminStore(path, new AdminData());
+            }
+            try
+            {
+                return LoadFromFile(path, path);
+            }
+            catch (AdminStoreException)
+            {
+                string repl = path + ".replacebak";
+                string bak = path + ".bak";
+                if (File.Exists(repl))
+                {
+                    try { return LoadRecovered(path, repl); } catch { }
+                }
+                if (File.Exists(bak))
+                {
+                    try { return LoadRecovered(path, bak); } catch { }
+                }
+                throw;
+            }
+        }
+
+        private static AdminStore LoadRecovered(string path, string backupPath)
+        {
+            AdminStore recovered = LoadFromFile(path, backupPath);
+            try
+            {
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                File.Copy(backupPath, path, true);
+            }
+            catch { }
+            return recovered;
+        }
+
+        private static AdminStore LoadFromFile(string path, string readPath)
+        {
             string text;
-            try { text = File.ReadAllText(path, Encoding.UTF8); }
+            try { text = File.ReadAllText(readPath, Encoding.UTF8); }
             catch (Exception ex) { throw new AdminStoreException("Die Admin-Datei konnte nicht gelesen werden: " + ex.Message); }
+            if (text != null && text.Length > 0 && text[0] == '\uFEFF') text = text.Substring(1);
             AdminData data;
             try { data = FromDict(Json.AsObj(Json.Parse(text))); }
             catch (FormatException ex) { throw new AdminStoreException("Die Admin-Datei ist beschaedigt oder ungueltig: " + ex.Message); }
@@ -147,6 +193,8 @@ namespace KalenderAdmin
             string repo = Json.Str(d, "repoUrl").Trim();
             data.ApkUrl = apk.Length > 0 ? apk : DefaultApkUrl;
             data.RepoUrl = repo.Length > 0 ? repo : DefaultRepoUrl;
+            data.LastAccountsExportAt = Json.Str(d, "lastAccountsExportAt");
+            data.AccountsDirty = Json.Bool(d, "accountsDirty", false);
             foreach (object o in Json.Arr(d, "accounts"))
             {
                 Dictionary<string, object> a = Json.AsObj(o);
@@ -228,6 +276,7 @@ namespace KalenderAdmin
                 "adminPasswordHash", data.AdminPasswordHash,
                 "adminCreatedAt", data.AdminCreatedAt, "adminPasswordChangedAt", data.AdminPasswordChangedAt,
                 "apkUrl", data.ApkUrl, "repoUrl", data.RepoUrl,
+                "lastAccountsExportAt", data.LastAccountsExportAt, "accountsDirty", data.AccountsDirty,
                 "accounts", accounts, "usage", usage, "activity", activity);
         }
 
@@ -236,10 +285,53 @@ namespace KalenderAdmin
             string dir = Path.GetDirectoryName(StorePath);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
             string tmp = StorePath + ".tmp";
+            string bak = StorePath + ".bak";
             string json = Json.StringifyPretty(ToDict(Data));
             File.WriteAllText(tmp, json, new UTF8Encoding(false));
-            if (File.Exists(StorePath)) File.Delete(StorePath);
-            File.Move(tmp, StorePath);
+            if (File.Exists(StorePath))
+            {
+                try
+                {
+                    File.Replace(tmp, StorePath, bak, true);
+                    try { if (File.Exists(bak)) File.Delete(bak); } catch { }
+                }
+                catch
+                {
+                    // Fallback: Original zuerst als Sicherung sichern; Sicherung bleibt fuer Load-Recovery erhalten.
+                    string fallbackBak = StorePath + ".replacebak";
+                    try
+                    {
+                        File.Copy(StorePath, fallbackBak, true);
+                        // Zweiter Versuch ueber Replace (anderer Backup-Pfad), sonst kontrollierter Copy.
+                        try
+                        {
+                            File.Replace(tmp, StorePath, StorePath + ".bak2", true);
+                            try { if (File.Exists(StorePath + ".bak2")) File.Delete(StorePath + ".bak2"); } catch { }
+                            try { File.Delete(tmp); } catch { }
+                        }
+                        catch
+                        {
+                            File.Copy(tmp, StorePath, true);
+                            try { File.Delete(tmp); } catch { }
+                        }
+                    }
+                    catch
+                    {
+                        if (!File.Exists(StorePath))
+                        {
+                            File.Move(tmp, StorePath);
+                        }
+                        else
+                        {
+                            throw;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                File.Move(tmp, StorePath);
+            }
         }
 
         // ------------------------------------------------------------ Protokoll
@@ -359,6 +451,7 @@ namespace KalenderAdmin
             a.UpdatedAt = now;
             a.PasswordChangedAt = now;
             Data.Accounts.Add(a);
+            Data.AccountsDirty = true;
             Log("Konto erstellt", "Konto '" + username + "' angelegt (" + (role == "admin" ? "Admin" : "Benutzer") + ").");
             Save();
             return a;
@@ -375,6 +468,7 @@ namespace KalenderAdmin
             a.Email = email;
             a.Role = role;
             a.UpdatedAt = NowIso();
+            Data.AccountsDirty = true;
             Log("Konto bearbeitet", "Konto '" + a.Username + "' aktualisiert.");
             Save();
         }
@@ -387,6 +481,7 @@ namespace KalenderAdmin
             if (a.Status == status) return;
             a.Status = status;
             a.UpdatedAt = NowIso();
+            Data.AccountsDirty = true;
             Log(status == "active" ? "Konto aktiviert" : "Konto deaktiviert", "Konto '" + a.Username + "' " + (status == "active" ? "aktiviert" : "deaktiviert") + ".");
             Save();
         }
@@ -400,6 +495,7 @@ namespace KalenderAdmin
             a.PasswordHash = AdminCrypto.Hash(newPassword);
             a.PasswordChangedAt = now;
             a.UpdatedAt = now;
+            Data.AccountsDirty = true;
             Log("Passwort zurückgesetzt", "Neues Passwort für Konto '" + a.Username + "' gesetzt.");
             Save();
         }
@@ -419,6 +515,7 @@ namespace KalenderAdmin
             {
                 Log("Konto gelöscht", "Konto '" + a.Username + "' gelöscht.");
             }
+            Data.AccountsDirty = true;
             Save();
         }
 
@@ -434,13 +531,15 @@ namespace KalenderAdmin
                     "role", a.Role, "status", a.Status, "passwordHash", a.PasswordHash,
                     "createdAt", a.CreatedAt));
             }
-            return Json.Obj("format", "kalender-accounts", "version", 1, "exportedAt", NowIso(), "accounts", accounts);
+            return Json.Obj("format", "kalender-accounts", "version", 1, "app", "KalenderV1.1 Admin 1.1.0", "exportedAt", NowIso(), "accounts", accounts);
         }
 
         public void ExportAccountsBundle(string path)
         {
             string json = Json.StringifyPretty(BuildAccountsBundle());
             File.WriteAllText(path, json, new UTF8Encoding(false));
+            Data.LastAccountsExportAt = NowIso();
+            Data.AccountsDirty = false;
             Log("Kontodatei exportiert", Data.Accounts.Count + " Konto/Konten als kalender-accounts.json exportiert.");
             Save();
         }

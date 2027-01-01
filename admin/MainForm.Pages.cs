@@ -15,6 +15,10 @@ namespace KalenderAdmin
     {
         // Konten
         private TextBox txtSearchAccounts;
+        private ComboBox cmbFilterAccounts;
+        private Label lblAccountsDirty;
+        private int accountSortColumn = 0;
+        private bool accountSortAsc = true;
         private Button btnNewAccount, btnEditAccount, btnResetPassword, btnToggleAccount, btnDeleteAccount;
         private Button btnExportBundle, btnExportCsv, btnImportUsage;
         private ListView lvAccounts;
@@ -43,35 +47,48 @@ namespace KalenderAdmin
             txtSearchAccounts.TextChanged += delegate { RefreshAccountsList(); };
             page.Controls.Add(txtSearchAccounts);
 
-            btnNewAccount = Ui.Button("+ Neues Konto", 210, 67, 132, 36, "primary");
+            cmbFilterAccounts = new ComboBox();
+            cmbFilterAccounts.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbFilterAccounts.Font = Ui.F(9.2f, false);
+            cmbFilterAccounts.Items.AddRange(new object[] { "Alle Konten", "Nur aktive", "Deaktivierte", "Nur Admins" });
+            cmbFilterAccounts.SelectedIndex = 0;
+            cmbFilterAccounts.Location = new Point(Ui.S(206), Ui.S(70));
+            cmbFilterAccounts.Size = new Size(Ui.S(150), Ui.S(30));
+            cmbFilterAccounts.SelectedIndexChanged += delegate { RefreshAccountsList(); };
+            page.Controls.Add(cmbFilterAccounts);
+
+            lblAccountsDirty = Ui.Label("", 370, 72, 520, 28, Ui.F(8.6f, false), Ui.Warn, ContentAlignment.MiddleLeft);
+            page.Controls.Add(lblAccountsDirty);
+
+            btnNewAccount = Ui.Button("+ Neues Konto", 0, 108, 132, 36, "primary");
             btnNewAccount.Click += delegate { NewAccount(); };
             page.Controls.Add(btnNewAccount);
 
-            btnEditAccount = Ui.Button("Bearbeiten", 350, 67, 98, 36, "secondary");
+            btnEditAccount = Ui.Button("Bearbeiten", 140, 108, 98, 36, "secondary");
             btnEditAccount.Click += delegate { EditSelectedAccount(); };
             page.Controls.Add(btnEditAccount);
 
-            btnResetPassword = Ui.Button("Passwort zurücksetzen", 456, 67, 164, 36, "secondary");
+            btnResetPassword = Ui.Button("Passwort zurücksetzen", 246, 108, 164, 36, "secondary");
             btnResetPassword.Click += delegate { ResetSelectedPassword(); };
             page.Controls.Add(btnResetPassword);
 
-            btnToggleAccount = Ui.Button("Deaktivieren", 628, 67, 112, 36, "secondary");
+            btnToggleAccount = Ui.Button("Deaktivieren", 418, 108, 112, 36, "secondary");
             btnToggleAccount.Click += delegate { ToggleSelectedAccount(); };
             page.Controls.Add(btnToggleAccount);
 
-            btnExportBundle = Ui.Button("Kontodatei exportieren (JSON)", 0, 111, 206, 36, "soft");
+            btnExportBundle = Ui.Button("Kontodatei exportieren (JSON)", 0, 150, 206, 36, "soft");
             btnExportBundle.Click += delegate { ExportAccountsBundle(); };
             page.Controls.Add(btnExportBundle);
 
-            btnExportCsv = Ui.Button("Zugangsdaten-CSV exportieren", 214, 111, 196, 36, "soft");
+            btnExportCsv = Ui.Button("Zugangsdaten-CSV exportieren", 214, 150, 196, 36, "soft");
             btnExportCsv.Click += delegate { ExportCredentialsCsv(); };
             page.Controls.Add(btnExportCsv);
 
-            btnImportUsage = Ui.Button("Nutzungsdaten importieren (Backup)", 418, 111, 226, 36, "soft");
+            btnImportUsage = Ui.Button("Nutzungsdaten importieren (Backup)", 418, 150, 226, 36, "soft");
             btnImportUsage.Click += delegate { ImportUsageBackup(); };
             page.Controls.Add(btnImportUsage);
 
-            btnDeleteAccount = Ui.Button("Konto löschen", 652, 111, 108, 36, "danger");
+            btnDeleteAccount = Ui.Button("Konto löschen", 652, 150, 120, 36, "danger");
             btnDeleteAccount.Click += delegate { DeleteSelectedAccount(); };
             page.Controls.Add(btnDeleteAccount);
 
@@ -85,6 +102,8 @@ namespace KalenderAdmin
             lvAccounts.Columns.Add("Passwort geändert", 132);
             lvAccounts.Columns.Add("Nutzung (M/N/T)", 110);
             lvAccounts.ShowItemToolTips = true;
+            lvAccounts.HeaderStyle = ColumnHeaderStyle.Clickable;
+            lvAccounts.ColumnClick += LvAccounts_ColumnClick;
             lvAccounts.SelectedIndexChanged += delegate { UpdateAccountButtons(); };
             lvAccounts.DoubleClick += delegate { EditSelectedAccount(); };
             lvAccounts.KeyDown += delegate(object s, KeyEventArgs e)
@@ -147,8 +166,11 @@ namespace KalenderAdmin
             if (W <= 0 || H <= 0) return;
             lblAccountsCount.Location = new Point(Math.Max(0, W - Ui.S(290)), Ui.S(6));
             lblAccountsCount.Size = new Size(Ui.S(290), Ui.S(24));
+            if (txtSearchAccounts != null) { txtSearchAccounts.Location = new Point(0, Ui.S(68)); txtSearchAccounts.Size = new Size(Ui.S(200), Ui.S(34)); }
+            if (cmbFilterAccounts != null) { cmbFilterAccounts.Location = new Point(Ui.S(206), Ui.S(70)); cmbFilterAccounts.Size = new Size(Ui.S(150), Ui.S(30)); }
+            if (lblAccountsDirty != null) { lblAccountsDirty.Location = new Point(Ui.S(364), Ui.S(72)); lblAccountsDirty.Size = new Size(Math.Max(Ui.S(120), W - Ui.S(364)), Ui.S(28)); }
             int hintH = Ui.S(20);
-            int listY = Ui.S(158);
+            int listY = Ui.S(196);
             int listH = Math.Max(Ui.S(80), H - listY - hintH - Ui.S(6));
             lvAccounts.Location = new Point(0, listY);
             lvAccounts.Size = new Size(W, listH);
@@ -178,17 +200,65 @@ namespace KalenderAdmin
             RefreshAccountsList();
         }
 
+        private void LvAccounts_ColumnClick(object sender, ColumnClickEventArgs e)
+        {
+            if (e.Column == accountSortColumn) accountSortAsc = !accountSortAsc;
+            else { accountSortColumn = e.Column; accountSortAsc = true; }
+            UpdateAccountSortIndicators();
+            RefreshAccountsList();
+        }
+
+        private void UpdateAccountSortIndicators()
+        {
+            if (lvAccounts == null) return;
+            string[] names = new string[] { "Benutzername", "Anzeigename", "E-Mail", "Rolle", "Status", "Passwort geändert", "Nutzung (M/N/T)" };
+            for (int i = 0; i < lvAccounts.Columns.Count && i < names.Length; i++)
+            {
+                string n = names[i];
+                if (i == accountSortColumn) n += accountSortAsc ? " ▲" : " ▼";
+                lvAccounts.Columns[i].Text = n;
+            }
+        }
+
+        private int CompareAccounts(AdminAccount a, AdminAccount b)
+        {
+            int r = 0;
+            switch (accountSortColumn)
+            {
+                case 1: r = StringComparer.CurrentCultureIgnoreCase.Compare(a.DisplayName ?? "", b.DisplayName ?? ""); break;
+                case 2: r = StringComparer.CurrentCultureIgnoreCase.Compare(a.Email ?? "", b.Email ?? ""); break;
+                case 3: r = StringComparer.CurrentCultureIgnoreCase.Compare(a.Role ?? "", b.Role ?? ""); break;
+                case 4: r = StringComparer.CurrentCultureIgnoreCase.Compare(a.Status ?? "", b.Status ?? ""); break;
+                case 5: r = StringComparer.Ordinal.Compare(a.PasswordChangedAt ?? "", b.PasswordChangedAt ?? ""); break;
+                case 6:
+                    UsageRecord ua = store.UsageFor(a); UsageRecord ub = store.UsageFor(b);
+                    int ta = ua == null ? -1 : ua.Total; int tb = ub == null ? -1 : ub.Total;
+                    r = ta.CompareTo(tb); break;
+                default: r = StringComparer.CurrentCultureIgnoreCase.Compare(a.Username ?? "", b.Username ?? ""); break;
+            }
+            if (r == 0) r = StringComparer.CurrentCultureIgnoreCase.Compare(a.Username ?? "", b.Username ?? "");
+            return accountSortAsc ? r : -r;
+        }
+
         private void RefreshAccountsList()
         {
             if (lvAccounts == null) return;
             string selId = SelectedAccountId();
-            string q = txtSearchAccounts.Text.Trim().ToLowerInvariant();
+            string q = txtSearchAccounts.Text == null ? "" : txtSearchAccounts.Text.Trim().ToLowerInvariant();
+            string filter = (cmbFilterAccounts != null && cmbFilterAccounts.SelectedItem != null) ? cmbFilterAccounts.SelectedItem.ToString() : "Alle Konten";
             lvAccounts.BeginUpdate();
             lvAccounts.Items.Clear();
             int shown = 0;
-            foreach (AdminAccount a in store.Data.Accounts.OrderBy(a => a.Username, StringComparer.OrdinalIgnoreCase))
+            List<AdminAccount> items = store.Data.Accounts.ToList();
+            items.Sort(CompareAccounts);
+            foreach (AdminAccount a in items)
             {
-                if (q.Length > 0 && !(a.Username.ToLowerInvariant().Contains(q) || a.DisplayName.ToLowerInvariant().Contains(q) || a.Email.ToLowerInvariant().Contains(q))) continue;
+                bool matchesFilter = true;
+                if (filter == "Nur aktive") matchesFilter = a.IsActive;
+                else if (filter == "Deaktivierte") matchesFilter = !a.IsActive;
+                else if (filter == "Nur Admins") matchesFilter = a.Role == "admin";
+                if (!matchesFilter) continue;
+                if (q.Length > 0 && !( (a.Username ?? "").ToLowerInvariant().Contains(q) || (a.DisplayName ?? "").ToLowerInvariant().Contains(q) || (a.Email ?? "").ToLowerInvariant().Contains(q) )) continue;
                 UsageRecord u = store.UsageFor(a);
                 ListViewItem it = new ListViewItem(a.Username);
                 it.SubItems.Add(a.DisplayName);
@@ -210,14 +280,28 @@ namespace KalenderAdmin
                 }
             }
             lvAccounts.EndUpdate();
+            UpdateAccountSortIndicators();
 
             int total = store.Data.Accounts.Count;
-            int active = store.Data.Accounts.Count(a => a.IsActive);
+            int active = store.Data.Accounts.Count(x => x.IsActive);
             lblAccountsCount.Text = total + (total == 1 ? " Konto" : " Konten") + " · " + active + " aktiv · " + (total - active) + " deaktiviert";
+            if (lblAccountsDirty != null)
+            {
+                bool dirty = store != null && store.Data != null && store.Data.AccountsDirty && store.Data.Accounts.Count > 0;
+                if (dirty)
+                {
+                    string since = string.IsNullOrEmpty(store.Data.LastAccountsExportAt) ? "noch nie exportiert" : "letzter Export: " + AdminStore.DisplayDate(store.Data.LastAccountsExportAt);
+                    lblAccountsDirty.Text = "Änderungen noch nicht als Kontodatei exportiert (" + since + ").";
+                }
+                else
+                {
+                    lblAccountsDirty.Text = "";
+                }
+            }
             lblAccountsEmpty.Visible = shown == 0;
             lblAccountsEmpty.Text = total == 0
                 ? "Noch keine Konten.\n\nLege mit „+ Neues Konto“ das erste Konto an."
-                : "Keine Konten gefunden.\n\nPasse die Suche an oder lege ein neues Konto an.";
+                : "Keine Konten gefunden.\n\nPasse Suche/Filter an oder lege ein neues Konto an.";
             if (lblAccountsEmpty.Visible) lblAccountsEmpty.BringToFront();
             UpdateAccountButtons();
         }
@@ -396,30 +480,39 @@ namespace KalenderAdmin
                 dlg.Title = "Nutzungsdaten importieren (Backup der App)";
                 dlg.Filter = "Kalender-Backup (*.json)|*.json|Alle Dateien (*.*)|*.*";
                 dlg.CheckFileExists = true;
+                dlg.Multiselect = true;
                 try { dlg.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments); } catch (Exception) { }
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                try
+                int ok = 0;
+                List<string> lines = new List<string>();
+                foreach (string fileName in dlg.FileNames)
                 {
-                    FileInfo fi = new FileInfo(dlg.FileName);
-                    if (fi.Length > 6 * 1024 * 1024)
+                    try
                     {
-                        MessageBox.Show(this, "Die Datei ist zu groß (max. 6 MB).", "Nutzungsdaten importieren", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        return;
+                        FileInfo fi = new FileInfo(fileName);
+                        if (fi.Length > 6 * 1024 * 1024)
+                        {
+                            lines.Add("- " + Path.GetFileName(fileName) + ": zu groß (max. 6 MB).");
+                            continue;
+                        }
+                        string text = File.ReadAllText(fileName, Encoding.UTF8);
+                        UsageRecord rec = store.ImportUsageBackup(text);
+                        ok++;
+                        bool known = store.FindByUsername(rec.Username) != null;
+                        lines.Add("- " + Path.GetFileName(fileName) + ": " + rec.Username + " (" + rec.Markings + " Markierungen, " + rec.Notes + " Notizen, " + rec.Events + " Termine)" + (known ? "" : " [kein lokales Konto]"));
                     }
-                    string text = File.ReadAllText(dlg.FileName, Encoding.UTF8);
-                    UsageRecord rec = store.ImportUsageBackup(text);
-                    RefreshAccountsList();
-                    SetStatus("Nutzungsdaten für „" + rec.Username + "“ importiert.", Ui.Success);
-                    bool known = store.FindByUsername(rec.Username) != null;
-                    MessageBox.Show(this,
-                        "Nutzungsdaten importiert:\n\nKonto: " + rec.Username + (known ? "" : " (kein lokales Konto – wird in der Übersicht grau angezeigt)")
-                        + "\nMarkierungen: " + rec.Markings + "\nNotizen: " + rec.Notes
-                        + "\nTermine: " + rec.Events + " (" + rec.AllDayEvents + " ganztägig, " + rec.TimedEvents + " mit Uhrzeit)"
-                        + (rec.ExportedAt.Length > 0 ? "\nBackup vom: " + AdminStore.DisplayDate(rec.ExportedAt) : ""),
-                        "Nutzungsdaten importiert", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    catch (Exception ex)
+                    {
+                        string msg = ex.Message;
+                        if (msg == null || msg.Trim().Length == 0) msg = ex.GetType().Name;
+                        lines.Add("- " + Path.GetFileName(fileName) + ": " + msg);
+                    }
                 }
-                catch (AdminStoreException ex) { MessageBox.Show(this, ex.Message, "Nutzungsdaten importieren", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-                catch (Exception ex) { ShowError("Import fehlgeschlagen", ex); }
+                RefreshAccountsList();
+                SetStatus(ok + " Nutzungs-Backup(s) importiert.", ok > 0 ? Ui.Success : Ui.Muted);
+                MessageBox.Show(this,
+                    "Nutzungs-Backups importiert: " + ok + " von " + dlg.FileNames.Length + "\n\n" + string.Join("\n", lines.ToArray()),
+                    "Nutzungsdaten importiert", MessageBoxButtons.OK, ok > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             }
         }
 
@@ -429,7 +522,7 @@ namespace KalenderAdmin
         {
             Panel page = new Panel();
             page.Controls.Add(Ui.Title("QR-Code für den APK-Download", 0, 0, 600));
-            page.Controls.Add(Ui.Subtitle("Scannen öffnet den Download-Link zur KalenderV1.0-APK. Der QR-Code wird lokal erzeugt (Byte-Modus, Fehlerkorrektur M) – ohne Internetverbindung.", 0, 36, 860, 22));
+            page.Controls.Add(Ui.Subtitle("Scannen öffnet den Download-Link zur KalenderV1.1-APK. Der QR-Code wird lokal erzeugt (Byte-Modus, Fehlerkorrektur M) – ohne Internetverbindung.", 0, 36, 860, 22));
 
             cardQr = Ui.NewCard(0, 72, 404, 452);
             picQr = new PictureBox();
@@ -477,7 +570,7 @@ namespace KalenderAdmin
 
             cardQrHint = Ui.NewCard(x, 332, 400, 192);
             cardQrHint.Controls.Add(Ui.Label("Hinweise", 18, 12, 300, 22, Ui.F(11.5f, true), Ui.TextCol, ContentAlignment.MiddleLeft));
-            Label hint = Ui.Label("• Standard ist der Link auf das neueste GitHub-Release (KalenderV1.0.apk).\n• Eigene Download-Quelle: URL ändern und „QR-Code aktualisieren“ klicken (max. 213 Bytes, nur ASCII).\n• „Als PNG speichern“ erzeugt ein druckfähiges Bild (12 Pixel pro Modul, 4 Module Ruhezone).\n• Der Link wird lokal in der Admin-Datei gespeichert; die App selbst braucht kein Internet.", 18, 38, 364, 146, Ui.F(8.5f, false), Ui.Muted, ContentAlignment.TopLeft);
+            Label hint = Ui.Label("• Standard ist der Link auf das neueste GitHub-Release (KalenderV1.1.apk).\n• Eigene Download-Quelle: URL ändern und „QR-Code aktualisieren“ klicken (max. 213 Bytes, nur ASCII).\n• „Als PNG speichern“ erzeugt ein druckfähiges Bild (12 Pixel pro Modul, 4 Module Ruhezone).\n• Der Link wird lokal in der Admin-Datei gespeichert; die App selbst braucht kein Internet.", 18, 38, 364, 146, Ui.F(8.5f, false), Ui.Muted, ContentAlignment.TopLeft);
             hint.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
             cardQrHint.Controls.Add(hint);
             page.Controls.Add(cardQrHint);

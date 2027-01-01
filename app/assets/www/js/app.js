@@ -194,7 +194,7 @@
     state.tab = 'home';
     K.ui.closeAllModals();
     var app = document.getElementById('app');
-    var st = state.status || { hasAccounts: false, totalAccounts: 0, activeAccounts: 0, version: '1.0.0' };
+    var st = state.status || { hasAccounts: false, totalAccounts: 0, activeAccounts: 0, version: '1.1.0' };
     var hasAccounts = !!st.hasAccounts;
     var info = K.bridge.appInfo();
 
@@ -203,7 +203,7 @@
         '<div class="login-wrap">' +
           '<div class="login-hero">' +
             '<div class="logo-mark" data-logo></div>' +
-            '<h1>KalenderV1.0</h1>' +
+            '<h1>KalenderV1.1</h1>' +
             '<p>Dein persönlicher Offline-Kalender</p>' +
           '</div>' +
           '<div class="login-card">' +
@@ -238,7 +238,7 @@
             '<button type="button" class="btn-link" id="login-import" data-testid="import-accounts-open">' + K.icon('upload', 17) + ' Kontodatei importieren</button>' +
             '<button type="button" class="btn-link" id="login-info" data-testid="setup-info-open">' + K.icon('info', 17) + ' So funktioniert die Offline-Einrichtung</button>' +
           '</div>' +
-          '<div class="login-foot"><span>Version ' + esc(info.version || '1.0.0') + '</span><span class="sep">·</span><span>Offline</span><span class="sep">·</span><span>Lokale Daten</span></div>' +
+          '<div class="login-foot"><span>Version ' + esc(info.version || '1.1.0') + '</span><span class="sep">·</span><span>Offline</span><span class="sep">·</span><span>Lokale Daten</span></div>' +
         '</div>' +
       '</div>';
 
@@ -316,6 +316,14 @@
 
     if (notice === 'logout') K.ui.toast('Du wurdest abgemeldet.', 'success');
     else if (notice === 'switched') K.ui.toast('Konto gewechselt. Melde dich mit einem anderen Konto an.', 'success');
+    else if (notice && typeof notice === 'string') {
+      var loginErr = document.getElementById('login-error');
+      if (loginErr) {
+        loginErr.hidden = false;
+        loginErr.innerHTML = '<div class="alert alert-info" style="margin-bottom:12px" role="status">' + K.icon('info', 18) + '<span>' + esc(notice) + '</span></div>';
+      }
+      K.ui.toast(notice, 'info');
+    }
   }
 
   // ---------------------------------------------------------------- Rahmen (Shell)
@@ -354,7 +362,7 @@
       '</nav>' +
       '<div class="drawer-foot">' +
         '<div class="drawer-foot-row">' +
-          '<span class="version-pill" data-testid="drawer-version">v' + esc(info.version || '1.0.0') + '</span>' +
+          '<span class="version-pill" data-testid="drawer-version">v' + esc(info.version || '1.1.0') + '</span>' +
           '<span class="offline-note">' + K.icon('wifi-off', 15) + ' Offline · Lokale Daten</span>' +
         '</div>' +
         '<div class="row" style="gap:8px">' +
@@ -410,18 +418,49 @@
     renderTab();
   }
 
+  var drawerPrevFocus = null;
+  function drawerFocusables() {
+    var d = document.getElementById('drawer');
+    if (!d) return [];
+    var nodes = d.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    var out = [];
+    for (var i = 0; i < nodes.length; i++) out.push(nodes[i]);
+    return out;
+  }
   function openDrawer() {
+    drawerPrevFocus = document.activeElement;
     state.drawerOpen = true;
     var d = document.getElementById('drawer'), s = document.getElementById('drawer-scrim');
     if (d) { d.classList.add('is-open'); d.setAttribute('aria-hidden', 'false'); }
     if (s) s.classList.add('is-open');
+    setTimeout(function () {
+      var f = drawerFocusables();
+      if (f.length) { try { f[0].focus(); } catch (e) {} }
+    }, 0);
   }
   function closeDrawer() {
     state.drawerOpen = false;
     var d = document.getElementById('drawer'), s = document.getElementById('drawer-scrim');
     if (d) { d.classList.remove('is-open'); d.setAttribute('aria-hidden', 'true'); }
     if (s) s.classList.remove('is-open');
+    try {
+      if (drawerPrevFocus && drawerPrevFocus.focus && document.contains(drawerPrevFocus)) drawerPrevFocus.focus();
+    } catch (e) { /* egal */ }
+    drawerPrevFocus = null;
   }
+  document.addEventListener('keydown', function (ev) {
+    if (!state.drawerOpen) return;
+    if (ev.key === 'Escape' || ev.key === 'Esc') { ev.preventDefault(); closeDrawer(); return; }
+    if (ev.key !== 'Tab') return;
+    var f = drawerFocusables();
+    if (!f.length) { ev.preventDefault(); return; }
+    var first = f[0], last = f[f.length - 1];
+    if (ev.shiftKey) {
+      if (document.activeElement === first || document.activeElement === document.body) { ev.preventDefault(); last.focus(); }
+    } else {
+      if (document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    }
+  });
 
   function confirmLogout(switching) {
     closeDrawer();
@@ -446,7 +485,13 @@
       state.selected = {};
       // Geplante Erinnerungen des abgemeldeten Kontos sofort entfernen
       try { K.bridge.syncReminders([]); } catch (e) { /* egal */ }
-      try { U.storeRemove('kv1.lastView'); U.storeRemove('kv1.lastAnchor'); } catch (e) { /* egal */ }
+      try {
+      U.storeRemove(viewStoreKey('lastView'));
+      U.storeRemove(viewStoreKey('lastAnchor'));
+      // Alt-Schluessel (V1.0 global) ebenfalls entfernen
+      U.storeRemove('kv1.lastView');
+      U.storeRemove('kv1.lastAnchor');
+    } catch (e) { /* egal */ }
       return K.rpc('auth.status').then(function (st) {
         state.status = st;
         renderLogin(notice ? notice : null);
@@ -456,15 +501,21 @@
     });
   };
 
+  function viewStoreKey(suffix) {
+    var u = (state && state.user && (state.user.username || state.user.displayName)) || '';
+    var name = String(u).toLowerCase().replace(/[^a-z0-9._-]/g, '_');
+    return 'kv1.' + suffix + '.' + (name || 'anon');
+  }
+
   K.enterApp = function (user, settings) {
     state.user = user;
     state.settings = normalizeSettings(settings);
     state.status = null;
     K.applyVisuals(state.settings);
     var allowed = { month: 1, week: 1, day: 1 };
-    var savedView = U.storeGet('kv1.lastView', '');
+    var savedView = U.storeGet(viewStoreKey('lastView'), '');
     state.view = allowed[savedView] ? savedView : (allowed[state.settings.defaultView] ? state.settings.defaultView : 'month');
-    var savedAnchor = U.storeGet('kv1.lastAnchor', '');
+    var savedAnchor = U.storeGet(viewStoreKey('lastAnchor'), '');
     state.anchor = /^\d{4}-\d{2}-\d{2}$/.test(savedAnchor) && !isNaN(U.parseIso(savedAnchor).getTime()) ? savedAnchor : U.todayIso();
     state.tab = 'home';
     state.selectionMode = false;
@@ -562,8 +613,8 @@
     state.view = view;
     if (anchor) state.anchor = anchor;
     if (state.tab !== 'calendar') state.tab = 'calendar';
-    U.storeSet('kv1.lastView', state.view);
-    U.storeSet('kv1.lastAnchor', state.anchor);
+    U.storeSet(viewStoreKey('lastView'), state.view);
+    U.storeSet(viewStoreKey('lastAnchor'), state.anchor);
     renderTopbar();
     renderTab();
   };
@@ -603,6 +654,12 @@
           var d = this.getAttribute('data-goto-date');
           if (d) K.goToDate(d, 'day');
         });
+        goto[i].addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            var d = this.getAttribute('data-goto-date');
+            if (d) { ev.preventDefault(); K.goToDate(d, 'day'); }
+          }
+        });
       }
     }, function (e) {
       if (state.tab !== 'home') return;
@@ -628,6 +685,52 @@
     html += '<div class="content-inner">';
     html += '<div class="greeting"><h1>' + esc(U.greeting(now.getHours())) + ', ' + esc(u.displayName || u.username || '') + '</h1>' +
       '<p>Heute ist ' + esc(U.formatDayLong(today)) + '</p></div>';
+
+    // Heute (Nur-Lese-Kompaktkarte)
+    var todaySummary = data.todaySummary || { date: today, events: [], notes: [], markings: [] };
+    var tEvs = todaySummary.events || [];
+    var tNotes = todaySummary.notes || [];
+    var tMarks = todaySummary.markings || [];
+    var tTotal = tEvs.length + tNotes.length + tMarks.length;
+    html += '<section class="card home-card today-card" aria-label="Heute auf einen Blick" data-testid="home-today">';
+    html += '<div class="today-card-head"><div><div class="hero-kicker">Heute auf einen Blick</div><h2 class="today-card-title">' + esc(U.formatDayLong(today)) + '</h2>' +
+      '<div class="today-card-sub">' + (tTotal === 0 ? 'Heute ist nichts eingetragen.' : (tTotal + ' ' + (tTotal === 1 ? 'Eintrag' : 'Einträge') + ' für heute')) + '</div></div>' +
+      '<span class="readonly-badge">' + K.icon('lock', 13) + ' Nur Lesen</span></div>';
+    if (tTotal === 0) {
+      html += '<div class="today-empty" data-testid="home-today-empty">Freier Tag – keine Termine, Notizen oder Markierungen.</div>';
+    } else {
+      html += '<div class="today-list">';
+      for (var te = 0; te < tEvs.length; te++) {
+        var tev = tEvs[te];
+        var tdot = U.normHex(tev.color) || '#4F6BED';
+        var tmeta = tev.allDay ? 'Ganztägig' : ((tev.startTime || '') + (tev.endTime ? ' – ' + tev.endTime : ''));
+        if (Number(tev.reminder) >= 0 && !tev.allDay) tmeta += ' · Erinnerung';
+        html += '<button type="button" class="today-item" data-goto-date="' + esc(tev.date || today) + '" data-testid="home-today-event-' + tev.id + '">' +
+          '<span class="today-dot" style="background:' + esc(tdot) + '"></span>' +
+          '<span class="today-item-main"><span class="today-item-title">' + esc(tev.title || 'Termin') + '</span>' +
+          '<span class="today-item-meta">' + esc(tmeta) + '</span></span>' +
+          K.icon('chevron-right', 16) + '</button>';
+      }
+      for (var tn = 0; tn < tNotes.length; tn++) {
+        var tnt = tNotes[tn];
+        html += '<button type="button" class="today-item" data-goto-date="' + esc(tnt.date || today) + '" data-testid="home-today-note-' + tnt.id + '">' +
+          '<span class="today-dot is-note"></span>' +
+          '<span class="today-item-main"><span class="today-item-title">' + esc(tnt.title || 'Notiz') + '</span>' +
+          '<span class="today-item-meta">Notiz</span></span>' +
+          K.icon('chevron-right', 16) + '</button>';
+      }
+      for (var tm = 0; tm < tMarks.length; tm++) {
+        var tmk = tMarks[tm];
+        var mcol = U.normHex(tmk.color) || '#4F6BED';
+        html += '<button type="button" class="today-item" data-goto-date="' + esc(tmk.date || today) + '" data-testid="home-today-marking-' + tmk.id + '">' +
+          '<span class="today-dot is-marking" style="background:' + esc(mcol) + '"></span>' +
+          '<span class="today-item-main"><span class="today-item-title">' + esc(tmk.label || 'Markierung') + '</span>' +
+          '<span class="today-item-meta">Markierung</span></span>' +
+          K.icon('chevron-right', 16) + '</button>';
+      }
+      html += '</div>';
+    }
+    html += '</section>';
 
     // Hero: nächster Monat (nur lesen)
     html += '<section class="card hero-card" aria-label="Nächster Monat" data-testid="home-hero">';

@@ -29,6 +29,7 @@
 
   // ---------------------------------------------------------------- Modal / Sheet
 
+  var modalSeq = 0;
   function modal(opts) {
     opts = opts || {};
     var root = document.getElementById('modal-root');
@@ -36,13 +37,14 @@
     layer.className = 'modal-layer' + (opts.centered ? ' is-centered' : '');
     layer.style.zIndex = String(80 + layers.length);
     var iconHtml = opts.icon ? '<div class="empty-ico" style="margin:0;flex:none">' + K.icon(opts.icon, 22) + '</div>' : '';
+    var titleId = 'modal-title-' + (++modalSeq);
     layer.innerHTML =
       '<div class="modal-scrim" data-role="scrim"></div>' +
-      '<div class="sheet" role="dialog" aria-modal="true" ' + (opts.testid ? 'data-testid="' + esc(opts.testid) + '"' : '') + '>' +
+      '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '" ' + (opts.testid ? 'data-testid="' + esc(opts.testid) + '"' : '') + '>' +
         '<div class="sheet-handle"></div>' +
         '<div class="sheet-head">' + iconHtml +
           '<div class="sheet-head-titles">' +
-            '<div class="sheet-title">' + esc(opts.title || '') + '</div>' +
+            '<div class="sheet-title" id="' + titleId + '">' + esc(opts.title || '') + '</div>' +
             (opts.sub ? '<div class="sheet-sub">' + esc(opts.sub) + '</div>' : '') +
           '</div>' +
           (opts.dismissible === false ? '' : '<button type="button" class="icon-btn sheet-close" data-role="close" aria-label="Schließen" data-testid="modal-close">' + K.icon('x', 22) + '</button>') +
@@ -52,6 +54,7 @@
       '</div>';
     root.appendChild(layer);
 
+    var prevFocus = document.activeElement;
     var entry = { layer: layer, closed: false, onClose: opts.onClose || null };
     var body = layer.querySelector('[data-role="body"]');
     if (typeof opts.body === 'string') body.innerHTML = opts.body;
@@ -63,12 +66,33 @@
       var idx = layers.indexOf(entry);
       if (idx >= 0) layers.splice(idx, 1);
       if (layer.parentNode) layer.parentNode.removeChild(layer);
+      try { document.removeEventListener('keydown', trapFocus, true); } catch (e3) { /* egal */ }
       if (entry.onClose) { try { entry.onClose(result); } catch (e) { /* egal */ } }
+      try { if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus(); } catch (e2) { /* egal */ }
     }
     entry.close = close;
     entry.body = body;
     entry.layer = layer;
     layers.push(entry);
+
+    function trapFocus(ev) {
+      if (!ev || ev.key !== 'Tab') return;
+      if (topLayer() !== entry || entry.closed) return;
+      var nodes = layer.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      var f = [];
+      for (var fi = 0; fi < nodes.length; fi++) { if (nodes[fi].offsetParent !== null || layer === nodes[fi]) f.push(nodes[fi]); }
+      if (!f.length) { ev.preventDefault(); try { layer.querySelector('.sheet').focus(); } catch (e) {} return; }
+      var first = f[0], last = f[f.length - 1];
+      var active = document.activeElement;
+      var inside = layer.contains(active);
+      if (ev.shiftKey) {
+        if (!inside || active === first) { ev.preventDefault(); last.focus(); }
+      } else {
+        if (!inside || active === last) { ev.preventDefault(); first.focus(); }
+      }
+    }
+    layer.addEventListener('keydown', trapFocus);
+    document.addEventListener('keydown', trapFocus, true);
 
     layer.addEventListener('click', function (ev) {
       var t = ev.target;
@@ -81,12 +105,26 @@
       }
     });
 
-    // Fokus auf erstes Eingabefeld
+    // Fokus auf erstes sinnvolles Element (mobil: nicht-input zuerst, damit Fokus-Trap greift ohne Tastaturzwang)
     setTimeout(function () {
       if (entry.closed) return;
       try {
-        var first = body.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea');
-        if (first && !('ontouchstart' in window && window.innerWidth < 700)) first.focus();
+        var isTouchSmall = ('ontouchstart' in window && window.innerWidth < 700);
+        var first = null;
+        if (!isTouchSmall) {
+          first = body.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select');
+        }
+        if (!first) {
+          var focusables = layer.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+          for (var i = 0; i < focusables.length; i++) {
+            var el = focusables[i];
+            if (isTouchSmall && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) continue;
+            first = el; break;
+          }
+          if (!first && focusables.length) first = focusables[0];
+        }
+        if (first && first.focus) first.focus();
+        else { var sheet = layer.querySelector('.sheet'); if (sheet) { sheet.setAttribute('tabindex','-1'); sheet.focus(); } }
       } catch (e) { /* egal */ }
     }, 60);
 
@@ -98,6 +136,7 @@
   }
 
   function topLayer() { return layers.length ? layers[layers.length - 1] : null; }
+  function hasOpenModal() { return layers.length > 0; }
 
   // ---------------------------------------------------------------- Bestätigung
 
@@ -169,6 +208,14 @@
       (text ? '<div class="empty-text">' + esc(text) + '</div>' : '') + '</div></div>';
   }
 
+  var COLOR_NAMES = {
+    '#4F6BED': 'Indigo', '#3B82F6': 'Blau', '#0EA5E9': 'Hellblau', '#14B8A6': 'Türkis',
+    '#22C55E': 'Grün', '#84CC16': 'Hellgrün', '#EAB308': 'Gelb', '#F59E0B': 'Orange',
+    '#F97316': 'Aprikose', '#EF4444': 'Rot', '#EC4899': 'Pink', '#A855F7': 'Violett',
+    '#8B5CF6': 'Lila', '#64748B': 'Grau', '#78716C': 'Braungrau'
+  };
+  function colorName(hex) { var n = COLOR_NAMES[K.util.normHex(hex) || '']; return n || 'Benutzerdefiniert'; }
+
   function colorGridHtml(selected, allowNone, testPrefix) {
     var sel = K.util.normHex(selected);
     var html = '<div class="color-grid" role="radiogroup" aria-label="Farbe">';
@@ -177,7 +224,8 @@
     }
     for (var i = 0; i < PALETTE.length; i++) {
       var c = PALETTE[i];
-      html += '<button type="button" class="swatch' + (sel === c ? ' is-active' : '') + '" style="background:' + c + '" data-color="' + c + '" aria-label="Farbe ' + c + '" data-testid="' + testPrefix + '-' + c.replace('#', '').toLowerCase() + '"></button>';
+      var cname = colorName(c);
+      html += '<button type="button" class="swatch' + (sel === c ? ' is-active' : '') + '" style="background:' + c + '" data-color="' + c + '" aria-label="Farbe ' + esc(cname) + ' (' + c + ')" data-testid="' + testPrefix + '-' + c.replace('#', '').toLowerCase() + '"></button>';
     }
     html += '<span class="swatch-custom-wrap" title="Eigene Farbe">' +
       '<input type="color" data-role="custom-color" value="' + esc(sel || '#4f6bed') + '" aria-label="Eigene Farbe wählen" data-testid="' + testPrefix + '-custom">' +
@@ -200,7 +248,7 @@
         sw[i].classList.toggle('is-active', active);
       }
       var wrap = container.querySelector('.swatch-custom-wrap');
-      if (wrap) wrap.classList.toggle('is-active', !!current && !known && false);
+      if (wrap) wrap.classList.toggle('is-active', !!current && !known);
       if (wrap) wrap.style.boxShadow = (current && !known) ? '0 0 0 2px var(--surface), 0 0 0 4.5px var(--text)' : '';
       if (custom) custom.value = (current || '#4f6bed').toLowerCase();
     }
@@ -274,6 +322,7 @@
   K.ui.toast = toast;
   K.ui.modal = modal;
   K.ui.closeAllModals = closeAll;
+  K.ui.hasOpenModal = hasOpenModal;
   K.ui.confirm = confirmDialog;
   K.ui.actionSheet = actionSheet;
   K.ui.emptyHtml = emptyHtml;

@@ -27,6 +27,9 @@ public final class AndroidSqlDb implements SqlDb {
         try {
             db.rawQuery("PRAGMA busy_timeout = 5000", null).close();
         } catch (Exception ignore) { }
+        try {
+            db.rawQuery("PRAGMA journal_mode = WAL", null).close();
+        } catch (Exception ignore) { }
     }
 
     @Override

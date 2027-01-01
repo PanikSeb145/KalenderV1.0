@@ -32,6 +32,9 @@ public final class JdbcSqlDb implements SqlDb {
         try (PreparedStatement ps = conn.prepareStatement("PRAGMA busy_timeout = 5000")) {
             ps.execute();
         }
+        try (PreparedStatement ps = conn.prepareStatement("PRAGMA journal_mode = WAL")) {
+            ps.execute();
+        } catch (Exception ignore) { }
     }
 
     @Override

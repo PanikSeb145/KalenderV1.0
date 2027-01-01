@@ -62,7 +62,7 @@
   };
 
   var logoSvg = ''
-    + '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="KalenderV1.0 Logo">'
+    + '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="KalenderV1.1 Logo">'
     + '<defs><linearGradient id="klogo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5C7CFA"/><stop offset="0.55" stop-color="#5B6BFF"/><stop offset="1" stop-color="#8B4DFF"/></linearGradient></defs>'
     + '<rect width="64" height="64" rx="18" fill="url(#klogo-g)"/>'
     + '<rect x="21" y="9" width="5" height="13" rx="2.5" fill="#FFFFFF" fill-opacity="0.92"/>'

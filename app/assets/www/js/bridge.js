@@ -89,7 +89,7 @@
       if (nativeBridge && nativeBridge.getAppInfo) {
         try { return JSON.parse(nativeBridge.getAppInfo()); } catch (e) { /* Fallback */ }
       }
-      return { version: '1.0.0', platform: 'browser', sdk: 0 };
+      return { version: '1.1.0', platform: 'browser', sdk: 0 };
     },
     setChrome: function (bg, dark, accent) {
       if (nativeBridge && nativeBridge.setChrome) {
@@ -98,7 +98,7 @@
     },
     copyText: function (text) {
       if (nativeBridge && nativeBridge.copyToClipboard) {
-        try { nativeBridge.copyToClipboard('KalenderV1.0', String(text)); return Promise.resolve(true); } catch (e) { /* Fallback */ }
+        try { nativeBridge.copyToClipboard('KalenderV1.1', String(text)); return Promise.resolve(true); } catch (e) { /* Fallback */ }
       }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         return navigator.clipboard.writeText(String(text)).then(function () { return true; }, function () { return false; });

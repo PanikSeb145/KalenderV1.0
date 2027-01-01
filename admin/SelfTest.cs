@@ -97,8 +97,8 @@ namespace KalenderAdmin
             {
                 AdminStore.DefaultApkUrl,
                 "https://example.de/kalender",
-                "https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.0.0/KalenderV1.0.apk?source=qr&campaign=print&medium=poster&extra=0123456789abcdef0123456789abcdefghijklmnopqrstuv",
-                "https://example.de/downloads/kalender/KalenderV1.0.apk?source=qr&campaign=print&medium=poster&token=" + new string('a', 100)
+                "https://github.com/PanikSeb145/KalenderV1.0/releases/download/v1.1.0/KalenderV1.1.apk?source=qr&campaign=print&medium=poster&extra=0123456789abcdef0123456789abcdefghijklmnopqrstuv",
+                "https://example.de/downloads/kalender/KalenderV1.1.apk?source=qr&campaign=print&medium=poster&token=" + new string('a', 100)
             };
             string[] names = new string[] { "QR-default.png", "QR-short.png", "QR-long.png", "QR-v10.png" };
             List<object> qrInfo = new List<object>();
@@ -113,6 +113,8 @@ namespace KalenderAdmin
                 CheckThat("qr-" + names[i], qr.Size == qr.Version * 4 + 17 && qr.Version >= 1 && qr.Version <= 10, "Version " + qr.Version + ", " + qr.Size + "x" + qr.Size + " Module, Maske " + qr.Mask);
             }
             CheckThat("qr-standardversion", QrCode.Encode(AdminStore.DefaultApkUrl).Version == 6, "Standard-URL (" + Encoding.UTF8.GetByteCount(AdminStore.DefaultApkUrl) + " Bytes) -> Version 6");
+            CheckThat("admin-version", AdminStore.AppVersion == "1.1.0", "AppVersion=" + AdminStore.AppVersion);
+            CheckThat("default-apk-url", AdminStore.DefaultApkUrl == "https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.1.apk", AdminStore.DefaultApkUrl);
             CheckThat("qr-max-213", QrCode.Encode(new string('a', 213)).Version == 10 && Throws<ArgumentException>(() => QrCode.Encode(new string('a', 214))), "213 Bytes passen (Version 10), 214 Bytes werden abgelehnt");
             CheckThat("qr-kapazitaetsgrenzen", QrCode.Encode(new string('a', 106)).Version == 6 && QrCode.Encode(new string('a', 107)).Version == 7
                 && QrCode.Encode(new string('a', 122)).Version == 7 && QrCode.Encode(new string('a', 123)).Version == 8
@@ -150,6 +152,7 @@ namespace KalenderAdmin
             AdminAccount tom = store.CreateAccount("tom.admin", "", "tom@example.de", "admin", tomPw);
             CheckThat("konten-erstellen", store.Data.Accounts.Count == 4 && tom.DisplayName == "tom.admin" && tom.Role == "admin", "4 Konten, Standard-Anzeigename uebernommen");
             CheckThat("passwoerter-gehasht", AdminCrypto.Verify(annaPw, anna.PasswordHash) && anna.PasswordHash.StartsWith("pbkdf2-sha256$210000$") && carla.PasswordHash != carlaPw, "Passwoerter nur als PBKDF2-Hash gespeichert");
+            CheckThat("dirty-nach-aenderung", store.Data.AccountsDirty && store.Data.LastAccountsExportAt.Length == 0, "AccountsDirty nach Kontoanlage true, noch kein Export");
 
             string rawAfterCreate = File.ReadAllText(storePath, Encoding.UTF8);
             bool noPlain = !rawAfterCreate.Contains(adminPw) && !rawAfterCreate.Contains(annaPw) && !rawAfterCreate.Contains(berndPw)
@@ -203,6 +206,7 @@ namespace KalenderAdmin
             CheckThat("kontodatei-export", Json.Str(bundle, "format") == "kalender-accounts" && Json.Long(bundle, "version", 0) == 1
                 && bAccounts.Count == 4 && bAnna != null && Json.Str(bAnna, "passwordHash") == anna.PasswordHash
                 && !File.ReadAllText(bundlePath).Contains(annaNewPw), "kalender-accounts v1 mit 4 Konten, Hash fuer anna identisch, kein Klartext");
+            CheckThat("dirty-nach-export", !store.Data.AccountsDirty && store.Data.LastAccountsExportAt.Length > 0, "AccountsDirty nach Export false, Zeitstempel gesetzt");
 
             // --- Nutzungsdaten (Backup-Import)
             Dictionary<string, object> backup = Json.Obj(
@@ -237,11 +241,24 @@ namespace KalenderAdmin
             CheckThat("apk-url-setzen", store.Data.ApkUrl == "https://example.de/app.apk" && Throws<AdminStoreException>(() => store.SetApkUrl("ftp://x"))
                 && Throws<AdminStoreException>(() => store.SetApkUrl(new string('a', 220))), "Gueltige URL gespeichert, ungueltige/zu lange abgelehnt");
 
-            // --- Neuladen: Persistenz
+            // --- Neuladen: Persistenz + BOM/Backup-Toleranz
             AdminStore reloaded = AdminStore.Load(storePath);
             CheckThat("persistenz-neuladen", reloaded.Data.Accounts.Count == 4 && reloaded.Data.Usage.Count == 2 && reloaded.Data.Activity.Count > 5
                 && AdminCrypto.Verify(annaNewPw, reloaded.FindByUsername("anna").PasswordHash) && reloaded.Data.ApkUrl == "https://example.de/app.apk"
-                && reloaded.VerifyAdmin(adminPw), reloaded.Data.Accounts.Count + " Konten, " + reloaded.Data.Usage.Count + " Nutzungsdatensaetze, " + reloaded.Data.Activity.Count + " Protokolleintraege");
+                && reloaded.VerifyAdmin(adminPw) && !reloaded.Data.AccountsDirty && reloaded.Data.LastAccountsExportAt.Length > 0,
+                reloaded.Data.Accounts.Count + " Konten, " + reloaded.Data.Usage.Count + " Nutzungsdatensaetze, " + reloaded.Data.Activity.Count + " Protokolleintraege, Exportstatus erhalten");
+
+            // BOM-Toleranz beim Laden
+            string bomPath = Path.Combine(outDir, "selftest-store-bom.json");
+            File.WriteAllText(bomPath, "\uFEFF" + File.ReadAllText(storePath, Encoding.UTF8), new UTF8Encoding(false));
+            AdminStore bomLoaded = AdminStore.Load(bomPath);
+            CheckThat("bom-toleranz", bomLoaded.Data.Accounts.Count == 4 && bomLoaded.VerifyAdmin(adminPw), "Store mit BOM ladbar");
+
+            // Store-Backup: Save() erzeugt keine .tmp-Leiche und behaelt Daten
+            reloaded.UpdateAccount(bernd.Id, "Bernd Becker", "bernd.neu@example.de", "user");
+            CheckThat("dirty-nach-update", reloaded.Data.AccountsDirty, "AccountsDirty nach Bearbeitung true");
+            AdminStore reloaded2 = AdminStore.Load(storePath);
+            CheckThat("store-backup-reload", reloaded2.FindByUsername("bernd").DisplayName == "Bernd Becker" && reloaded2.Data.AccountsDirty, "Geänderte Daten nach Save/Reload vorhanden");
 
             // --- Loeschen
             reloaded.ImportUsageBackup(Json.Stringify(Json.Obj("format", "kalender-backup", "version", 1, "account", Json.Obj("username", "carla", "displayName", "Carla Conti"))));

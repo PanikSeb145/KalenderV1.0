@@ -1,4 +1,4 @@
-# KalenderV1.0 Admin - automatisierter GUI-Smoke-Test ueber Win32-Nachrichten (ohne externe Tools).
+# KalenderV1.1 Admin - automatisierter GUI-Smoke-Test ueber Win32-Nachrichten (ohne externe Tools).
 #
 # Getestet wird die echte KalenderAdmin.exe: Ersteinrichtung, Seitenwechsel, Konto anlegen,
 # Passwort zuruecksetzen, QR-Code-Seite, Aktivitaetsprotokoll, Abmelden und Anmelden.
@@ -218,7 +218,7 @@ if ($Fresh -and (Test-Path $Store)) { Remove-Item $Store -Force }
 
 $p = Start-Process -FilePath $Exe -ArgumentList @('--store', $Store) -PassThru
 try {
-    $main = Wait-Window ([uint32]$p.Id) 'KalenderV1.0 Admin' 10000
+    $main = Wait-Window ([uint32]$p.Id) 'KalenderV1.1 Admin' 10000
     if ($main -eq [IntPtr]::Zero) { throw 'Hauptfenster ist nicht erschienen.' }
     Start-Sleep -Milliseconds 1300
     $r = [W]::Rect($main)

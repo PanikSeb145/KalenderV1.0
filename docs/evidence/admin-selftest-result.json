@@ -1,8 +1,8 @@
 {
   "ok": true,
-  "passed": 38,
+  "passed": 45,
   "failed": 0,
-  "timestamp": "2026-12-26T00:23:31Z",
+  "timestamp": "2026-12-29T21:48:02Z",
   "checks": [
     {
       "name": "pbkdf2-testvektor",
@@ -12,7 +12,7 @@
     {
       "name": "hash-format",
       "ok": true,
-      "detail": "pbkdf2-sha256$210000$2iIeyjejUrNbIn+a0IVHOQ==$8+9TPYgAylSQP4irDAX/fj3Ki22jilqkU7BJf/cRug8="
+      "detail": "pbkdf2-sha256$210000$vtn0GG5agLVdTfFEA5ZV3A==$fYyRczMqoZdaLL2ph5ALK0wE8LzpXNjXCMtBc4DKsf4="
     },
     {
       "name": "hash-verifizieren",
@@ -52,12 +52,22 @@
     {
       "name": "qr-QR-v10.png",
       "ok": true,
-      "detail": "Version 10, 57x57 Module, Maske 1"
+      "detail": "Version 10, 57x57 Module, Maske 6"
     },
     {
       "name": "qr-standardversion",
       "ok": true,
       "detail": "Standard-URL (85 Bytes) -> Version 6"
+    },
+    {
+      "name": "admin-version",
+      "ok": true,
+      "detail": "AppVersion=1.1.0"
+    },
+    {
+      "name": "default-apk-url",
+      "ok": true,
+      "detail": "https://github.com/PanikSeb145/KalenderV1.0/releases/latest/download/KalenderV1.1.apk"
     },
     {
       "name": "qr-max-213",
@@ -98,6 +108,11 @@
       "name": "passwoerter-gehasht",
       "ok": true,
       "detail": "Passwoerter nur als PBKDF2-Hash gespeichert"
+    },
+    {
+      "name": "dirty-nach-aenderung",
+      "ok": true,
+      "detail": "AccountsDirty nach Kontoanlage true, noch kein Export"
     },
     {
       "name": "kein-klartext-in-datei",
@@ -160,6 +175,11 @@
       "detail": "kalender-accounts v1 mit 4 Konten, Hash fuer anna identisch, kein Klartext"
     },
     {
+      "name": "dirty-nach-export",
+      "ok": true,
+      "detail": "AccountsDirty nach Export false, Zeitstempel gesetzt"
+    },
+    {
       "name": "nutzung-import",
       "ok": true,
       "detail": "anna: 3 Markierungen, 2 Notizen, 4 Termine (1 ganztags, 3 mit Zeit)"
@@ -182,7 +202,22 @@
     {
       "name": "persistenz-neuladen",
       "ok": true,
-      "detail": "4 Konten, 2 Nutzungsdatensaetze, 13 Protokolleintraege"
+      "detail": "4 Konten, 2 Nutzungsdatensaetze, 13 Protokolleintraege, Exportstatus erhalten"
+    },
+    {
+      "name": "bom-toleranz",
+      "ok": true,
+      "detail": "Store mit BOM ladbar"
+    },
+    {
+      "name": "dirty-nach-update",
+      "ok": true,
+      "detail": "AccountsDirty nach Bearbeitung true"
+    },
+    {
+      "name": "store-backup-reload",
+      "ok": true,
+      "detail": "Geänderte Daten nach Save/Reload vorhanden"
     },
     {
       "name": "konto-loeschen",

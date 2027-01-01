@@ -42,7 +42,7 @@ final class ReminderScheduler {
         if (nm == null) return;
         try {
             NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Terminerinnerungen", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Erinnerungen an Termine aus KalenderV1.0");
+            ch.setDescription("Erinnerungen an Termine aus KalenderV1.1");
             ch.enableVibration(true);
             nm.createNotificationChannel(ch);
         } catch (Exception ignore) { }

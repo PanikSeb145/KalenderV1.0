@@ -51,7 +51,7 @@ namespace KalenderAdmin
             {
                 MessageBox.Show("Die Admin-Datei konnte nicht geladen werden:\n\n" + ex.Message + "\n\nPfad: " + storePath
                     + "\n\nBitte die Datei sichern oder umbenennen und die Anwendung erneut starten.",
-                    "KalenderV1.0 Admin", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "KalenderV1.1 Admin", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
             Application.Run(new MainForm(store));

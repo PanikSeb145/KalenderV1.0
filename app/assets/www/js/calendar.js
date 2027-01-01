@@ -6,7 +6,7 @@
   var calendar = K.calendar = K.calendar || {};
 
   var cal = { requestSeq: 0, key: '', data: null, view: 'month', anchor: '', sheet: null, boundContent: null };
-  var DAY_VIEW_BOUND = false;
+  // Bindung pro #content-Element (renderShell() kann ein neues Element erzeugen).
 
   // ---------------------------------------------------------------- Helfer
 
@@ -406,6 +406,11 @@
     var from, to;
     if (s.view === 'week') { from = U.startOfWeek(s.anchor, ws); to = U.addDays(from, 6); }
     else { var g = U.monthGrid(s.anchor, ws); from = g[0]; to = g[g.length - 1]; }
+    if (s.view === 'month') {
+      var a = String(s.anchor || '').slice(0, 7);
+      var t = String(today).slice(0, 7);
+      if (a !== t) return s.anchor;
+    }
     if (today >= from && today <= to) return today;
     return s.anchor;
   }
@@ -634,8 +639,8 @@
   // ---------------------------------------------------------------- Klicks im Inhalt (Delegation)
 
   function bindContent(content) {
-    if (DAY_VIEW_BOUND) return;
-    DAY_VIEW_BOUND = true;
+    if (!content || content.__calBound) return;
+    content.__calBound = true;
     content.addEventListener('click', function (ev) {
       var t = ev.target;
       while (t && t !== content) {
@@ -651,14 +656,27 @@
           var ed = t.getAttribute('data-edit');
           if (ed) {
             if (K.state.tab === 'calendar' && K.state.view === 'day') {
-              openDayEdit(ed, findItem(cal.data, ed, t.getAttribute('data-id')));
+              var editId = t.getAttribute('data-id');
+              var editItem = findItem(cal.data, ed, editId);
+              if (editItem) { openDayEdit(ed, editItem); return; }
+              // Fallback bei Reload-Race: Tagesdaten frisch laden und dann öffnen.
+              K.rpc('day.get', { date: K.state.anchor }).then(function (fresh) {
+                if (fresh) { cal.data = fresh; cal.key = 'day|' + K.state.anchor; }
+                openDayEdit(ed, findItem(fresh, ed, editId));
+              }, function () {});
               return;
             }
           }
           var del = t.getAttribute('data-delete');
           if (del) {
             if (K.state.tab === 'calendar' && K.state.view === 'day') {
-              quickDelete(del, findItem(cal.data, del, t.getAttribute('data-id')));
+              var delId = t.getAttribute('data-id');
+              var delItem = findItem(cal.data, del, delId);
+              if (delItem) { quickDelete(del, delItem); return; }
+              K.rpc('day.get', { date: K.state.anchor }).then(function (fresh) {
+                if (fresh) { cal.data = fresh; cal.key = 'day|' + K.state.anchor; }
+                quickDelete(del, findItem(fresh, del, delId));
+              }, function () {});
               return;
             }
           }
@@ -699,7 +717,7 @@
       var other = date.substring(0, 7) !== ym;
       var cls = 'mcell' + (other ? ' is-other' : '') + (date === today ? ' is-today' : '') + (date < today && !other ? ' is-past' : '');
       var aria = U.formatDayLong(date) + ': ' + plural(evs.length, 'Termin', 'Termine') + ', ' + plural(nts.length, 'Notiz', 'Notizen') + ', ' + plural(mks.length, 'Markierung', 'Markierungen');
-      html += '<div class="' + cls + '" data-date="' + date + '" data-testid="home-cal-cell-' + date + '" role="img" aria-label="' + esc(aria) + '">' +
+      html += '<div class="' + cls + '" data-date="' + date + '" data-goto-date="' + date + '" data-testid="home-cal-cell-' + date + '" role="button" tabindex="0" aria-label="' + esc(aria) + '. Tippen, um Tagesansicht zu öffnen.">' +
         '<span class="mcell-num">' + U.dayNumber(date) + '</span>';
       var hasInd = evs.length || mks.length || nts.length;
       if (hasInd) {
@@ -729,8 +747,14 @@
     content.classList.remove('cal-content');
     content.innerHTML = '<div class="content-inner">' +
       '<div class="search-bar">' + K.icon('search', 20) +
-        '<input id="search-input" type="search" placeholder="Termine, Notizen, Markierungen …" autocomplete="off" autocapitalize="none" maxlength="80" data-testid="search-input" aria-label="Suchbegriff">' +
+        '<input id="search-input" type="search" placeholder="Termine, Notizen, Markierungen suchen" autocomplete="off" autocapitalize="none" maxlength="80" data-testid="search-input" aria-label="Suchbegriff">' +
         '<button type="button" class="icon-btn" id="search-clear" aria-label="Suche löschen" data-testid="search-clear" hidden>' + K.icon('x', 18) + '</button>' +
+      '</div>' +
+      '<div class="search-filters" data-testid="search-filters">' +
+        '<button type="button" class="search-filter-chip is-active" data-filter="all" data-testid="search-filter-all">Alle</button>' +
+        '<button type="button" class="search-filter-chip" data-filter="events" data-testid="search-filter-events">Termine</button>' +
+        '<button type="button" class="search-filter-chip" data-filter="notes" data-testid="search-filter-notes">Notizen</button>' +
+        '<button type="button" class="search-filter-chip" data-filter="markings" data-testid="search-filter-markings">Markierungen</button>' +
       '</div>' +
       '<div class="search-summary" id="search-summary" data-testid="search-summary"></div>' +
       '<div id="search-results" data-testid="search-results"></div>' +
@@ -739,6 +763,21 @@
     var clearBtn = content.querySelector('#search-clear');
     var summary = content.querySelector('#search-summary');
     var results = content.querySelector('#search-results');
+    var filter = 'all';
+    var chips = content.querySelectorAll('.search-filter-chip[data-filter]');
+
+    function setFilter(next) {
+      filter = next || 'all';
+      for (var i = 0; i < chips.length; i++) {
+        var on = chips[i].getAttribute('data-filter') === filter;
+        chips[i].classList.toggle('is-active', on);
+        chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      doSearch();
+    }
+    for (var ci = 0; ci < chips.length; ci++) {
+      chips[ci].addEventListener('click', function () { setFilter(this.getAttribute('data-filter') || 'all'); });
+    }
 
     results.innerHTML = K.ui.emptyHtml('search', 'Kalender durchsuchen', 'Finde Termine, Notizen und Markierungen – auch aus vergangenen Monaten. Gib mindestens 2 Zeichen ein.');
 
@@ -753,10 +792,10 @@
       }
       var seq = ++searchSeq;
       summary.textContent = 'Suche nach „' + q + '“ …';
-      K.rpc('search', { query: q }).then(function (res) {
+      K.rpc('search', { query: q, type: filter }).then(function (res) {
         if (seq !== searchSeq) return;
         summary.textContent = plural(res.total, 'Treffer', 'Treffer') + ' für „' + res.query + '“';
-        results.innerHTML = searchResultsHtml(res);
+        results.innerHTML = searchResultsHtml(res, q, filter);
       }, function (e) {
         if (seq !== searchSeq) return;
         if (K.isAuthError(e)) return;
@@ -766,18 +805,62 @@
     }
 
     var debounced = U.debounce(doSearch, 220);
-    input.addEventListener('input', debounced);
+    input.addEventListener('input', function(){ clearBtn.hidden = !input.value; debounced(); });
+    input.addEventListener('change', function(){ clearBtn.hidden = !input.value; debounced(); });
     input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); doSearch(); } });
     clearBtn.addEventListener('click', function () { input.value = ''; clearBtn.hidden = true; searchSeq++; summary.textContent = ''; results.innerHTML = K.ui.emptyHtml('search', 'Kalender durchsuchen', 'Finde Termine, Notizen und Markierungen – auch aus vergangenen Monaten. Gib mindestens 2 Zeichen ein.'); input.focus(); });
     setTimeout(function () { try { input.focus(); } catch (e) { /* egal */ } }, 80);
   };
 
-  function searchResultsHtml(res) {
-    if (!res.total) {
-      return K.ui.emptyHtml('search', 'Keine Treffer', 'Für „' + res.query + '“ wurden keine Termine, Notizen oder Markierungen gefunden. Versuche einen anderen Begriff.');
+  function highlightText(text, query) {
+    var raw = String(text || '');
+    var q = String(query || '').trim();
+    if (!q) return esc(raw);
+    function foldWithMap(str) {
+      var out = '';
+      var map = [];
+      str = String(str || '');
+      for (var i = 0; i < str.length; i++) {
+        var ch = str.charAt(i);
+        var lower = ch.toLowerCase();
+        if (lower === 'ß') { out += 'ss'; map.push(i); map.push(i); }
+        else { out += lower; map.push(i); }
+      }
+      return { text: out, map: map };
     }
+    var hay = foldWithMap(raw);
+    var needle = foldWithMap(q).text;
+    if (!needle) return esc(raw);
+    var out = '';
+    var pos = 0;
+    var searchFrom = 0;
+    var found = false;
+    while (searchFrom <= hay.text.length - needle.length) {
+      var idx = hay.text.indexOf(needle, searchFrom);
+      if (idx < 0) break;
+      found = true;
+      var origStart = hay.map[idx];
+      var origEnd = hay.map[idx + needle.length - 1] + 1;
+      if (origStart > pos) out += esc(raw.slice(pos, origStart));
+      out += '<mark class="search-hit">' + esc(raw.slice(origStart, origEnd)) + '</mark>';
+      pos = origEnd;
+      searchFrom = idx + needle.length;
+      if (pos >= raw.length) break;
+    }
+    if (!found) return esc(raw);
+    if (pos < raw.length) out += esc(raw.slice(pos));
+    return out;
+  }
+
+  function searchResultsHtml(res, query, filter) {
+    if (!res.total) {
+      return K.ui.emptyHtml('search', 'Keine Treffer', 'Für „' + esc(res.query) + '“ wurden keine passenden Einträge gefunden. Versuche einen anderen Begriff oder Filter.');
+    }
+    var showEvents = !filter || filter === 'all' || filter === 'events';
+    var showNotes = !filter || filter === 'all' || filter === 'notes';
+    var showMarkings = !filter || filter === 'all' || filter === 'markings';
     var html = '';
-    if (res.events.length) {
+    if (showEvents && res.events && res.events.length) {
       html += '<div class="search-group-title">Termine (' + res.events.length + ')</div>';
       for (var i = 0; i < res.events.length; i++) {
         var ev = res.events[i];
@@ -785,24 +868,24 @@
         html += '<button type="button" class="search-result" data-search-date="' + esc(ev.date) + '" data-testid="search-result-event-' + ev.id + '">' +
           '<span class="res-ico" style="background:rgba(' + U.hexToRgb(col).join(',') + ',0.12);color:' + col + '">' + K.icon('calendar', 18) + '</span>' +
           '<span class="grow"><span class="res-date">' + esc(U.formatDayMedium(ev.date)) + ' · ' + (ev.allDay ? 'Ganztägig' : esc(ev.startTime + ' – ' + ev.endTime)) + '</span>' +
-          '<span class="res-title" style="display:block">' + esc(ev.title) + '</span>' +
-          (ev.snippet ? '<span class="res-snippet" style="display:block">' + esc(ev.snippet) + '</span>' : '') + '</span>' +
+          '<span class="res-title" style="display:block">' + highlightText(ev.title, query) + '</span>' +
+          (ev.snippet ? '<span class="res-snippet" style="display:block">' + highlightText(ev.snippet, query) + '</span>' : '') + '</span>' +
           K.icon('chevron-right', 17) + '</button>';
       }
     }
-    if (res.notes.length) {
+    if (showNotes && res.notes && res.notes.length) {
       html += '<div class="search-group-title">Notizen (' + res.notes.length + ')</div>';
       for (var n = 0; n < res.notes.length; n++) {
         var nt = res.notes[n];
         html += '<button type="button" class="search-result" data-search-date="' + esc(nt.date) + '" data-testid="search-result-note-' + nt.id + '">' +
           '<span class="res-ico" style="background:rgba(var(--warning-rgb),0.13);color:var(--note)">' + K.icon('note', 18) + '</span>' +
           '<span class="grow"><span class="res-date">' + esc(U.formatDayMedium(nt.date)) + '</span>' +
-          '<span class="res-title" style="display:block">' + esc(nt.title || 'Notiz') + '</span>' +
-          '<span class="res-snippet" style="display:block">' + esc(nt.snippet) + '</span></span>' +
+          '<span class="res-title" style="display:block">' + highlightText(nt.title || 'Notiz', query) + '</span>' +
+          '<span class="res-snippet" style="display:block">' + highlightText(nt.snippet || '', query) + '</span></span>' +
           K.icon('chevron-right', 17) + '</button>';
       }
     }
-    if (res.markings.length) {
+    if (showMarkings && res.markings && res.markings.length) {
       html += '<div class="search-group-title">Markierungen (' + res.markings.length + ')</div>';
       for (var m = 0; m < res.markings.length; m++) {
         var mk = res.markings[m];
@@ -810,12 +893,68 @@
         html += '<button type="button" class="search-result" data-search-date="' + esc(mk.date) + '" data-testid="search-result-marking-' + mk.id + '">' +
           '<span class="res-ico" style="background:rgba(' + U.hexToRgb(mcol).join(',') + ',0.12);color:' + mcol + '">' + K.icon('tag', 18) + '</span>' +
           '<span class="grow"><span class="res-date">' + esc(U.formatDayMedium(mk.date)) + '</span>' +
-          '<span class="res-title" style="display:block">' + esc(mk.label) + '</span></span>' +
+          '<span class="res-title" style="display:block">' + highlightText(mk.label, query) + '</span></span>' +
           K.icon('chevron-right', 17) + '</button>';
       }
     }
     return html;
   }
+
+  function inputFocused() {
+    var ae = document.activeElement;
+    if (!ae) return false;
+    var tag = (ae.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+    if (ae.isContentEditable) return true;
+    return false;
+  }
+  function drawerOpen() {
+    var d = document.getElementById('drawer');
+    return !!(d && d.classList.contains('is-open'));
+  }
+  function canNavigateCalendar() {
+    if (K.state.tab !== 'calendar') return false;
+    if (inputFocused()) return false;
+    if (K.ui && K.ui.hasOpenModal && K.ui.hasOpenModal()) return false;
+    if (drawerOpen()) return false;
+    return true;
+  }
+
+  // Tastatur: Kalender-Navigation
+  document.addEventListener('keydown', function (ev) {
+    if (!canNavigateCalendar()) return;
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    var key = ev.key;
+    if (key === 'ArrowLeft') { ev.preventDefault(); navigate(-1); }
+    else if (key === 'ArrowRight') { ev.preventDefault(); navigate(1); }
+    else if (key === 't' || key === 'T' || key === 'Home') { ev.preventDefault(); K.setView(K.state.view, K.util.todayIso()); }
+  });
+
+  // Touch-Swipe auf #cal-body
+  var swipeState = null;
+  document.addEventListener('touchstart', function (ev) {
+    if (!canNavigateCalendar()) return;
+    var body = document.getElementById('cal-body');
+    if (!body) return;
+    var t = ev.target;
+    var inside = false;
+    while (t) { if (t === body) { inside = true; break; } t = t.parentNode; }
+    if (!inside) return;
+    if (!ev.touches || ev.touches.length !== 1) return;
+    swipeState = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+  }, { passive: true });
+  document.addEventListener('touchend', function (ev) {
+    if (!swipeState) return;
+    var st = swipeState; swipeState = null;
+    if (!canNavigateCalendar()) return;
+    if (!ev.changedTouches || ev.changedTouches.length !== 1) return;
+    var dx = ev.changedTouches[0].clientX - st.x;
+    var dy = ev.changedTouches[0].clientY - st.y;
+    if (Math.abs(dx) < 56) return;
+    if (Math.abs(dx) <= 1.8 * Math.abs(dy)) return;
+    if (dx < 0) navigate(1);
+    else navigate(-1);
+  }, { passive: true });
 
   calendar.openDaySheet = openDaySheet;
 })();

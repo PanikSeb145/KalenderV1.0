@@ -10,7 +10,7 @@
 #
 # Beispiel:
 #   powershell -ExecutionPolicy Bypass -File scripts\build_apk.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts\build_apk.ps1 -WorkDir C:\temp\kalender-build -OutFile C:\temp\KalenderV1.0.apk
+#   powershell -ExecutionPolicy Bypass -File scripts\build_apk.ps1 -WorkDir C:\temp\kalender-build -OutFile C:\temp\KalenderV1.1.apk
 param(
     [string]$SdkRoot = '',
     [string]$WorkDir = '',
@@ -18,8 +18,8 @@ param(
     [string]$Keystore = '',
     [string]$StorePass = 'android',
     [string]$KeyAlias = 'kalender',
-    [int]$VersionCode = 2,
-    [string]$VersionName = '1.0.0'
+    [int]$VersionCode = 3,
+    [string]$VersionName = '1.1.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,9 +31,19 @@ if (-not $SdkRoot) {
     elseif (Test-Path 'C:\Users\Sebastian\Android\sdk') { $SdkRoot = 'C:\Users\Sebastian\Android\sdk' }
     else { throw 'Android SDK nicht gefunden. Bitte -SdkRoot angeben.' }
 }
-if (-not $WorkDir) { $WorkDir = Join-Path $env:TEMP 'kalender-v1.0-build' }
-if (-not $OutFile) { $OutFile = Join-Path $repo 'releases\KalenderV1.0.apk' }
-if (-not $Keystore) { $Keystore = Join-Path $WorkDir 'kalender-release.keystore' }
+if (-not $WorkDir) { $WorkDir = Join-Path $env:TEMP 'kalender-v1.1-build' }
+if (-not $OutFile) { $OutFile = Join-Path $repo 'releases\KalenderV1.1.apk' }
+if (-not $Keystore) {
+    # Fuer In-Place-Updates muss derselbe Signaturschluessel wie bei V1.0 verwendet werden.
+    $stableCandidates = @(
+        (Join-Path $env:USERPROFILE '.android\kalender-v1-release.keystore'),
+        'C:\Users\Sebastian\Downloads\KalenderV1.0-build\apk-build\kalender-release.keystore'
+    )
+    foreach ($cand in $stableCandidates) {
+        if (Test-Path $cand) { $Keystore = $cand; break }
+    }
+    if (-not $Keystore) { $Keystore = Join-Path $WorkDir 'kalender-release.keystore' }
+}
 
 $btRoot = Join-Path $SdkRoot 'build-tools'
 $bt = Get-ChildItem $btRoot -Directory -ErrorAction SilentlyContinue |
@@ -156,7 +166,7 @@ if (-not (Test-Path $Keystore)) {
     Invoke-Native 'keytool' {
         & keytool -genkeypair -keystore $Keystore -storepass $StorePass -keypass $StorePass -alias $KeyAlias `
             -keyalg RSA -keysize 2048 -validity 10000 `
-            -dname 'CN=KalenderV1.0, OU=Offline-Kalender, O=KalenderV1.0, C=DE'
+            -dname 'CN=KalenderV1.1, OU=Offline-Kalender, O=KalenderV1.1, C=DE'
     }
 }
 
